@@ -6,7 +6,7 @@ Start with the [phase plan](docs/README.md) and the mandatory [technical require
 
 ## Current implementation
 
-Phases 0 and 1 provide a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service and uses an idempotency key. Order events are written to an outbox table for the messaging phase. The application enables virtual threads and uses `@Async` for non-critical post-commit audit logging. Redis and AWS integrations are not wired to the application yet.
+Phases 0–2 provide a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service and uses an idempotency key. Order events are written to an outbox table for the messaging phase. The application enables virtual threads and uses `@Async` for non-critical post-commit audit logging. Redis provides product caching, reservation leases, and order rate limiting behind Resilience4j circuit breakers; MySQL remains authoritative. AWS integrations are not wired to the application yet.
 
 Run with Docker Compose:
 
@@ -35,4 +35,4 @@ Run tests locally with Java 21 and the Maven wrapper:
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
 ```
 
-The test suite includes H2-backed API/error-contract tests plus MySQL 8.4 Testcontainers concurrency tests for idempotency, oversell prevention, and concurrent cancellation. The MySQL tests require a running Docker daemon and are skipped automatically when Docker is unavailable.
+The test suite includes H2-backed API/error-contract tests, Redis integration tests, and MySQL 8.4 Testcontainers concurrency tests for idempotency, oversell prevention, concurrent cancellation, and Redis resilience. Container tests require a running Docker daemon and are skipped automatically when Docker is unavailable.

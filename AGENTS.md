@@ -10,5 +10,6 @@ Key requirements in brief:
 - Enable and use virtual threads (`spring.threads.virtual.enabled=true`) and `@Async` only for non-critical post-commit side effects.
 - Prefer records for immutable models/DTOs, enums for states, constructor injection, and OOP/SOLID package responsibilities.
 - Keep Flyway as the schema owner, use `ProblemDetail` API errors, profile-safe configuration, structured logging, and no secrets in the repo.
+- Use Resilience4j for required external-call resilience (for example Redis circuit breakers) with safe fallbacks; keep Redis/async off the order and stock correctness path.
 - Add/maintain H2 HTTP/error tests and Testcontainers MySQL concurrency tests. Run `./mvnw -pl api -am verify` and `docker compose config -q` before finishing.
 - Update docs when behavior, configuration, or requirements change.

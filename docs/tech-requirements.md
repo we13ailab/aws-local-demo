@@ -12,7 +12,7 @@ This document is mandatory for everyone—including coding agents—making chang
   - Flyway owns the schema; Hibernate runs with `spring.jpa.hibernate.ddl-auto=validate` and `spring.jpa.open-in-view=false`.
   - Database migrations are append-only once shared; add a new `V*__*.sql` migration for schema changes.
 - **MySQL 8.4** as the source of truth, with **H2** only for fast unit/HTTP tests and **Testcontainers MySQL 8.4** for real database and concurrency tests.
-- **Redis, AWS services, and Floci** are introduced in their documented phases. Keep business logic portable so `local`, `dev`, `qa`, and `prod` differ only by configuration and infrastructure.
+- **Redis, AWS services, and Floci** are introduced in their documented phases. Keep business logic portable so `local`, `dev`, `qa`, and `prod` differ only by configuration and infrastructure. MySQL remains authoritative; Redis cache/lease expiry must never silently cancel committed orders or bypass database stock protection. Use **Resilience4j** (circuit breakers/retries/time limiters as appropriate) for Redis and other external calls, with safe fallbacks and structured logging. Do not put Redis or async side effects on the correctness path for stock, idempotency, or outbox durability.
 - **Maven wrapper** (`./mvnw`) for reproducible builds. Use Java 21 when running Maven.
 - **Micrometer/OpenTelemetry**, structured ECS logging, and Spring Boot Actuator for observability.
 
@@ -93,6 +93,7 @@ docker compose config -q
 Before completing a change, confirm:
 
 - [ ] Spring Data JPA is used; no new `JdbcTemplate` or raw JDBC code.
+- [ ] External calls such as Redis use Resilience4j where failure handling is required, with safe fallbacks and no impact on order/stock correctness.
 - [ ] `@Transactional` is applied at service/use-case boundaries with `readOnly` for reads; rollback/retry orchestration is outside the transactional bean.
 - [ ] Blocking request work and `@Async` tasks use virtual threads via the configured executor; async is not on the correctness path.
 - [ ] Records, enums, validation, and `ProblemDetail` are used consistently.

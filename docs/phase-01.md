@@ -1,6 +1,6 @@
 # Phase 0–1: run and verify
 
-The Phase 0–1 implementation contains a Java 21 / Spring Boot 4.1.1 API, Flyway schema, Swagger UI, Docker Compose with MySQL, Redis, and Floci, and product, inventory, and order endpoints. Redis and AWS integrations are planned for later phases; MySQL remains authoritative.
+The Phase 0–1 implementation contains a Java 21 / Spring Boot 4.1.1 API, Flyway schema, Swagger UI, Docker Compose with MySQL, Redis, and Floci, and product, inventory, and order endpoints. Phase 2 adds Redis product caching, reservation leases, rate limiting, and Resilience4j circuit breakers (see [Phase 2](phase-02.md)); see [Redis](services/redis.md). MySQL remains authoritative, and AWS integrations are planned for later phases.
 
 Swagger/OpenAPI and Actuator metrics/Prometheus are enabled for the `local` profile. Swagger/OpenAPI remains available in `dev` and `qa`; `prod` disables it and exposes only the health endpoint. Only `local` supplies fallback database credentials; the other profiles require `JDBC_URL`, `DB_USER`, and `DB_PASSWORD`.
 

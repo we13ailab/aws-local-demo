@@ -20,6 +20,7 @@ The local EKS exercise will create all three namespaces and install three releas
 | `AWS_ENDPOINT_URL` | `http://floci:4566` inside Compose | unset |
 | JDBC URL | Docker MySQL or Floci RDS proxy | RDS endpoint and TLS |
 | Redis host | Docker service | managed Redis endpoint |
+| Redis settings | `local` defaults, optional env overrides | `REDIS_HOST`, `REDIS_PORT`, TTL and rate-limit env vars |
 | Queue, topic, table, bucket names | local names | names scoped by account/environment |
 | Credentials | dummy local keys | EKS workload identity |
 | Secrets | local demo values in Floci | Secrets Manager |

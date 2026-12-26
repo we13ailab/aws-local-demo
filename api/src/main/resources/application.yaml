@@ -16,8 +16,32 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      timeout: 500ms
+      connect-timeout: 500ms
   flyway:
     enabled: true
+app:
+  redis:
+    enabled: ${REDIS_ENABLED:true}
+    product-ttl: ${PRODUCT_CACHE_TTL:5m}
+    reservation-ttl: ${RESERVATION_TTL:15m}
+    rate-limit:
+      max-requests: ${ORDER_RATE_LIMIT_MAX:20}
+      window: ${ORDER_RATE_LIMIT_WINDOW:1m}
+resilience4j:
+  circuitbreaker:
+    instances:
+      redis:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
 management:
   metrics:
     tags:

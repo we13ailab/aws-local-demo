@@ -1,6 +1,6 @@
 # Flash-sale platform: implementation plan
 
-Phases 0 and 1 now have application code. AWS CLI commands below exercise Floci directly once it is running. API calls for later phases, especially `/dev` probes, are still planned and are not yet implemented.
+Phases 0–2 now have application code. AWS CLI commands below exercise Floci directly once it is running. API calls for later phases, especially `/dev` probes, are still planned and are not yet implemented; the local Redis probe is implemented.
 
 ## Use case
 
@@ -26,7 +26,7 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 | --- | --- | --- |
 | 0 | Java 21, Spring Boot 4.x, Swagger, Compose, health | implemented; API, error-contract, async/virtual-thread, and OpenAPI tests pass |
 | 1 | Product, inventory, order, MySQL migrations, Spring Data JPA | implemented; stock, idempotency, and MySQL concurrency tests pass |
-| 2 | Redis cache and rate limits | hit, miss, TTL, throttling |
+| 2 | Redis cache, reservation leases, rate limits, Resilience4j | implemented; hit, miss, TTL, throttling, and circuit-breaker tests pass |
 | 3 | SQS, outbox, worker, DLQ | retry and idempotency |
 | 4 | SNS, DynamoDB, S3, SES | status fanout, timeline, invoice, email |
 | 5 | Floci RDS, Secrets Manager, SSM, KMS, IAM/STS | same workflow on RDS; secure settings |
@@ -43,7 +43,7 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 
 Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps. The mandatory coding and architecture rules for all contributors and agents are in [technical requirements](tech-requirements.md).
 
-The implemented API walkthrough is [Phase 0–1](phase-01.md).
+The implemented API walkthroughs are [Phase 0–1](phase-01.md) and [Phase 2](phase-02.md).
 
 ## End-to-end journey to implement
 
