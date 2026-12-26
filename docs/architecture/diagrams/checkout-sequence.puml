@@ -1,0 +1,52 @@
+@startuml
+title Place an order | synchronous HTTP flow
+autonumber
+actor Client
+participant "Spring Security" as Security
+participant OrderController as Controller
+participant OrderService as Service
+participant Redis
+participant OrderTransactionService as Tx
+database "MySQL via JPA" as DB
+Client -> Security : POST /api/orders\nBearer token, Idempotency-Key and JSON body
+alt Missing or invalid token on a protected route
+  Security --> Client : 401 Unauthorized
+else Valid identity or authentication disabled
+  Security -> Controller : Request and JWT principal when configured
+  alt Invalid body/key or mismatched customer
+    Controller --> Client : 400 or 403 ProblemDetail
+  else Valid request
+    Controller -> Service : create(customerId, productId, quantity, key)
+    Service -> Redis : Check customer order rate
+    Redis --> Service : Allow, rate exceeded, or fallback on outage
+    alt Rate exceeded
+      Service --> Controller : 429
+      Controller --> Client : 429 ProblemDetail
+    else Continue
+      Service -> DB : Find order by customer and key
+      alt Existing key
+        DB --> Service : Persisted order
+        Service --> Controller : Matching order or conflicting inputs
+        Controller --> Client : 200 Order or 409 ProblemDetail
+      else No existing order
+        Service -> Tx : Create within transaction
+        Tx -> DB : Check product and conditionally reserve stock
+        Tx -> DB : Insert PLACED order and order.placed outbox
+        alt Transaction commits
+          DB --> Tx : Commit
+          Tx --> Service : Created order
+          Service -> Redis : Best-effort reservation lease
+          Service --> Controller : Order with created flag
+          Controller --> Client : 201 Order and Location
+        else Duplicate key or domain conflict
+          DB --> Tx : Roll back
+          Tx --> Service : Creation failed
+          Service -> DB : Recheck for concurrent winner
+          Service --> Controller : Matching winner or domain error
+          Controller --> Client : 200 Order, 404 or 409 ProblemDetail
+        end
+      end
+    end
+  end
+end
+@enduml

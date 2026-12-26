@@ -14,6 +14,39 @@ An interactive local dashboard is served at `http://localhost:8080/dashboard`. I
 
 The local Floci EKS deployment also includes Grafana at `http://localhost:3000`, with Prometheus metrics, Loki logs, and Tempo traces for the API and worker. See the [observability guide](docs/services/observability.md) for dashboards and setup.
 
+## Screenshots
+
+Captured from the local Floci EKS lab with sample orders and telemetry.
+
+### Local dashboard
+
+![FlashSale dark theme showing service cards, the order pipeline, and live activity](docs/screenshots/local-dashboard-dark.png)
+
+[View the light theme](docs/screenshots/local-dashboard-light.png)
+
+### Order journey
+
+Run **Order Journey** from the sidebar. When it completes, the **Invoice & captured email** panel shows the SES email and an **Open presigned invoice** button for the S3 JSON. Use the **Amazon SES** and **S3** sidebar views to browse captured messages and invoice objects separately.
+
+![Completed demo order journey with status, timeline, email, and invoice](docs/screenshots/order-journey.png)
+
+### ECR, EKS, and Helm
+
+![Local deployment view showing the ECR image, active EKS cluster, and Helm workload readiness](docs/screenshots/eks-deployment.png)
+
+### Grafana
+
+![Grafana Business Outcomes dashboard showing order, worker, outbox, and cache metrics](docs/screenshots/grafana-business.png)
+
+[Service Operations](docs/screenshots/grafana-services.png) · [Logs & Traces dashboard](docs/screenshots/grafana-logs-traces.png)
+
+## Architecture
+
+- [High-Level Design](docs/architecture/hld.md) covers the runtime, each AWS-compatible service, deployment, and observability.
+- [Low-Level Design](docs/architecture/lld.md) covers application components, HTTP contracts, checkout, fulfillment, cancellation, and expiry.
+
+Both documents include rendered diagrams and editable C4-PlantUML or standard PlantUML sources.
+
 ## Start and check
 
 Start the full local stack (MySQL, Redis, Floci, and the API):

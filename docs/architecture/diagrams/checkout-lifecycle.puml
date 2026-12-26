@@ -1,0 +1,40 @@
+@startuml
+title Order cancellation and reservation expiry
+autonumber
+actor Customer
+participant "OrderController / OrderService" as API
+participant "OrderTransactionService" as Tx
+database "MySQL via JPA" as DB
+participant EventBridge
+queue "SQS expiry queue" as SQS
+participant "ReservationExpiryConsumer" as Worker
+
+group Explicit cancellation
+  Customer -> API : POST /api/orders/{id}/cancel
+  API -> Tx : Cancel order for authenticated customer
+  Tx -> DB : Lock order row and verify owner
+  alt PLACED or CONFIRMED
+    Tx -> DB : Set CANCELLED, release stock, append outbox event
+    DB --> Tx : Commit
+    Tx --> API : Updated order
+    API --> Customer : 200 CANCELLED
+  else Already CANCELLED
+    Tx --> API : Existing order with no state change
+    API --> Customer : 200 CANCELLED
+  else Missing, wrong owner or EXPIRED
+    Tx --> API : Domain error
+    API --> Customer : 404, 403 or 409
+  end
+end
+
+group Scheduled expiry
+  EventBridge -> SQS : Deliver expiry tick
+  Worker -> SQS : Poll expiry messages
+  Worker -> Tx : Expire due reservations
+  Tx -> DB : Lock due PLACED rows in a bounded batch
+  Tx -> DB : Set EXPIRED, release stock and append status events
+  DB --> Tx : Commit
+  Tx --> Worker : Return expired count
+  Worker -> SQS : Delete processed tick
+end
+@enduml

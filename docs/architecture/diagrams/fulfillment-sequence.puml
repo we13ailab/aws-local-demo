@@ -1,0 +1,72 @@
+@startuml
+title Fulfillment | committed order to customer artifacts
+autonumber
+actor Client
+participant "API fulfillment routes" as API
+database MySQL as DB
+participant "Outbox publisher" as Pub
+queue "SQS order-work" as Work
+participant "Order consumer" as Worker
+participant "SNS order-events" as SNS
+queue "SQS timeline queue" as TQ
+queue "SQS notification queue" as NQ
+participant "Timeline consumer" as Timeline
+database DynamoDB as DDB
+participant "Notification consumer" as Notify
+participant SES
+collections S3
+
+loop Poll pending outbox rows
+  Pub -> DB : Read committed pending rows
+  Pub -> SNS : Publish status (PLACED for order.placed)
+  opt order.placed
+    Pub -> Work : Send order work with event ID
+  end
+  alt Required destinations accept publication
+    Pub -> DB : Mark outbox row published
+  else Publication failed
+    note over Pub,DB : Row stays pending. Retry can redeliver to a destination.
+  end
+end
+opt New order work arrives
+  Worker -> Work : Receive message
+  Worker -> DB : Check receipt and lock order
+  Worker -> DB : If still PLACED, confirm and append status outbox\nStore receipt in same transaction
+  Worker -> Work : Delete after successful processing or duplicate detection
+  note over Work,Worker : Failures leave the message for retry and configured DLQ handling.
+end
+note over Pub,SNS : A later outbox poll publishes CONFIRMED and other status changes.
+
+SNS -> TQ : Fan out raw status message
+SNS -> NQ : Fan out raw status message
+par Timeline branch
+  Timeline -> TQ : Receive status message
+  Timeline -> DDB : Write timeline item with stable event key
+  Timeline -> TQ : Delete after successful projection
+else Notification branch
+  Notify -> NQ : Receive status message
+  Notify -> DB : Check email receipt
+  opt Event has no email receipt
+    Notify -> SES : Submit status email
+    Notify -> DB : Record email receipt
+  end
+  Notify -> NQ : Delete after successful processing
+end
+
+Client -> API : GET /api/orders/{id}/timeline
+API -> DB : Check that order exists
+API -> DDB : Query timeline by order ID
+API --> Client : 200 status entries
+Client -> API : POST /api/orders/{id}/invoice
+API -> DB : Look up invoice metadata and order
+opt Invoice does not exist
+  API -> S3 : Upload invoice JSON
+  API -> DB : Persist object reference
+end
+API --> Client : 201 invoice metadata and Location
+Client -> API : GET /api/orders/{id}/invoice-url
+API -> DB : Look up invoice metadata
+API --> Client : Short-lived presigned URL
+Client -> S3 : GET presigned URL
+S3 --> Client : Invoice JSON
+@enduml

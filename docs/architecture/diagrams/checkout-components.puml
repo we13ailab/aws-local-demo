@@ -1,0 +1,29 @@
+@startuml
+!include <C4/C4_Component>
+title Checkout components and request/response paths
+Person(client, "API client")
+Container_Boundary(api, "Spring Boot API") {
+  Component(security, "Spring Security", "JWT resource server", "Authenticates protected order routes")
+  Component(controller, "OrderController", "Spring MVC", "Validates input and maps service outcomes to HTTP")
+  Component(errors, "API error handling", "ProblemDetail", "Maps domain and request errors to HTTP responses")
+  Component(orders, "OrderService", "Application service", "Applies rate limits, resolves idempotency and calls the transactional bean")
+  Component(transactions, "OrderTransactionService", "Spring transactions", "Reserves stock and persists orders and outbox rows atomically")
+  Component(repos, "Product / Order / Outbox repositories", "Spring Data JPA", "Conditional updates, lookups, locks and persistence")
+}
+ContainerDb(mysql, "MySQL", "Relational store")
+ContainerDb(redis, "Redis", "Ephemeral limits and leases")
+Container(worker, "Outbox publisher and consumers", "Background worker", "Processes committed events after HTTP checkout")
+Rel(client, security, "Sends POST /api/orders", "JWT, key, JSON")
+Rel(security, controller, "Passes authenticated principal and request")
+Rel(controller, orders, "Creates or replays an order")
+Rel(orders, controller, "Returns order and created flag")
+Rel(controller, client, "Returns 201 with Location or 200", "JSON")
+Rel(controller, errors, "Raises request or domain errors")
+Rel(errors, client, "Returns problem response", "application/problem+json")
+Rel(orders, redis, "Checks limits and opens lease after commit")
+Rel(orders, transactions, "Requests a new order")
+Rel(orders, repos, "Looks up existing customer and key")
+Rel(transactions, repos, "Changes stock and writes order and outbox")
+Rel(repos, mysql, "Reads, commits or rolls back")
+Rel(worker, mysql, "Polls committed outbox and writes receipts")
+@enduml

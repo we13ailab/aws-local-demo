@@ -1,0 +1,49 @@
+@startuml
+title Local Floci EKS deployment and telemetry
+left to right direction
+skinparam componentStyle rectangle
+actor Developer
+node "Local Docker network" {
+  component "Docker build + deploy script" as Build
+  component "Floci ECR registry" as Registry
+  component "Floci AWS endpoints" as Floci
+  database "Floci RDS MySQL" as MySQL
+  database Redis
+  node "Floci EKS (k3s), namespace dev" {
+    component "Helm release" as Helm
+    component "API pod" as API
+    component "Worker pod" as Worker
+    component "Kubernetes pod logs API" as Kube
+    component "Alloy collector" as Alloy
+    package "Observability pod" {
+      component Prometheus
+      component Loki
+      component Tempo
+      component Grafana
+    }
+  }
+}
+Developer --> Build : Run deploy script
+Build --> Registry : Build and push image
+Build --> Helm : Install or upgrade chart
+Helm --> API : Configures API deployment
+Helm --> Worker : Configures worker deployment
+API --> Registry : Pull image
+Worker --> Registry : Pull same image
+API --> MySQL : Catalog and orders
+Worker --> MySQL : Outbox and receipts
+API --> Redis : Cache, limits and leases
+API --> Floci : AWS SDK
+Worker --> Floci : AWS SDK
+Prometheus --> API : Scrape Actuator
+Prometheus --> Worker : Scrape Actuator
+API --> Tempo : OTLP/HTTP spans
+Worker --> Tempo : OTLP/HTTP spans
+Alloy --> Kube : Stream API / worker logs
+Alloy --> Loki : Push structured logs
+Grafana --> Prometheus : Metrics
+Grafana --> Loki : Logs
+Grafana --> Tempo : Traces
+Developer --> API : Dashboard port forward
+Developer --> Grafana : Grafana port forward
+@enduml

@@ -1,0 +1,14 @@
+@startuml
+!include <C4/C4_Context>
+title FlashSale system context
+Person(customer, "Customer", "Browses products and places orders")
+Person(operator, "Lab operator", "Runs the demo, inspects resources and monitors workloads")
+System(flashsale, "FlashSale", "Catalog, checkout, fulfillment and a local inspection UI")
+System_Ext(identity, "Cognito", "Issues customer access tokens")
+System_Ext(email, "SES", "Accepts status notification emails")
+Rel(customer, identity, "Signs in")
+Rel(customer, flashsale, "Browses and submits authenticated orders", "HTTP / JSON")
+Rel(operator, flashsale, "Runs journeys and inspects the rollout", "Local dashboard")
+Rel(flashsale, identity, "Validates customer tokens against issuer and keys")
+Rel(flashsale, email, "Submits order status emails")
+@enduml

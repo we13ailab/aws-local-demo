@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" contentScriptType="application/ecmascript" contentStyleType="text/css" height="1555px" preserveAspectRatio="none" style="width:999px;height:1555px;" version="1.1" viewBox="0 0 999 1555" width="999px" zoomAndPan="magnify"><defs/><g><text fill="#000000" font-family="sans-serif" font-size="18" lengthAdjust="spacingAndGlyphs" textLength="437" x="284.5" y="19.2419">Checkout components and request/response paths</text><!--MD5=[7442f3b126ee602ae02566c1a49e158a]
+cluster api--><rect fill="#FFFFFF" height="1310.35" style="stroke: #444444; stroke-width: 1.0; stroke-dasharray: 7.0,7.0;" width="684" x="22" y="48.6858"/><text fill="#000000" font-family="sans-serif" font-size="14" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="75" x="326.5" y="65.6518">«boundary»</text><text fill="#444444" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="125" x="301.5" y="86.8578">Spring Boot API</text><text fill="#444444" font-family="sans-serif" font-size="12" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="67" x="330.5" y="104.3739">[Container]</text><!--MD5=[6f1da96282e479ff2a49312c7753703d]
+entity security--><rect fill="#85BBF0" height="131.684" style="stroke: #78A8D8; stroke-width: 1.5;" width="186" x="477" y="184.6858"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="73" x="533.5" y="207.5139">«component»</text><text fill="#000000" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="121" x="509.5" y="228.134">Spring Security</text><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="110" x="515" y="245.6501">[JWT resource server]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="0" x="572" y="264.1321"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="162" x="487" y="283.2">Authenticates protected</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="84" x="528" y="302.2679">order routes</text><!--MD5=[c05fcadc036a699206cfdfa4a4fdb889]
+entity controller--><rect fill="#85BBF0" height="131.684" style="stroke: #78A8D8; stroke-width: 1.5;" width="196" x="446" y="413.3758"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="73" x="507.5" y="436.2039">«component»</text><text fill="#000000" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="127" x="480.5" y="456.824">OrderController</text><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="68" x="510" y="474.3401">[Spring MVC]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="0" x="546" y="492.8221"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="172" x="456" y="511.89">Validates input and maps</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="171" x="458.5" y="530.9579">service outcomes to HTTP</text><!--MD5=[ffd9c204d205bc9185ab1a43c6f1aff1]
+entity errors--><rect fill="#85BBF0" height="131.684" style="stroke: #78A8D8; stroke-width: 1.5;" width="202" x="140" y="667.5858"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="73" x="204.5" y="690.4139">«component»</text><text fill="#000000" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="148" x="167" y="711.034">API error handling</text><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="83" x="199.5" y="728.5501">[ProblemDetail]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="0" x="243" y="747.0321"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="178" x="150" y="766.1">Maps domain and request</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="169" x="156.5" y="785.1679">errors to HTTP responses</text><!--MD5=[1f8d078c60165442005a4c1581b11ffa]
+entity orders--><rect fill="#85BBF0" height="150.7519" style="stroke: #78A8D8; stroke-width: 1.5;" width="209" x="460.5" y="658.0558"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="73" x="528.5" y="680.8839">«component»</text><text fill="#000000" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="102" x="514" y="701.504">OrderService</text><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="105" x="512.5" y="719.0201">[Application service]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="0" x="567" y="737.5021"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="185" x="470.5" y="756.57">Applies rate limits, resolves</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="177" x="474.5" y="775.6379">idempotency and calls the</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="126" x="502" y="794.7058">transactional bean</text><!--MD5=[81ef5857432058c011103b38a0dd9266]
+entity transactions--><rect fill="#85BBF0" height="150.7519" style="stroke: #78A8D8; stroke-width: 1.5;" width="218" x="282" y="923.8058"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="73" x="354.5" y="946.6339">«component»</text><text fill="#000000" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="198" x="292" y="967.254">OrderTransactionService</text><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="110" x="336" y="984.7701">[Spring transactions]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="0" x="393" y="1003.2521"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="185" x="296.5" y="1022.32">Reserves stock and persists</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="160" x="309" y="1041.3879">orders and outbox rows</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="68" x="357" y="1060.4558">atomically</text><!--MD5=[8a4e1ce8d9673bd9e147467dd3148b5a]
+entity repos--><rect fill="#85BBF0" height="153.4761" style="stroke: #78A8D8; stroke-width: 1.5;" width="220" x="460" y="1189.5558"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="73" x="533.5" y="1212.3839">«component»</text><text fill="#000000" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="199" x="470.5" y="1233.004">Product / Order / Outbox</text><text fill="#000000" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="95" x="522.5" y="1254.796">repositories</text><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="90" x="525" y="1272.3121">[Spring Data JPA]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="0" x="572" y="1290.7941"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="200" x="470" y="1309.862">Conditional updates, lookups,</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="145" x="497.5" y="1328.9299">locks and persistence</text><!--MD5=[4a65e84059005d12693a083370a06717]
+entity client--><rect fill="#08427B" height="58.1362" style="stroke: #073B6F; stroke-width: 1.5;" width="96" x="722" y="704.3658"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="49" x="745.5" y="727.1939">«person»</text><text fill="#FFFFFF" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="76" x="732" y="747.814">API client</text><!--MD5=[95056b5cbad1279cc73d9cc5c17a1af7]
+entity mysql--><path d="M644,1470.0358 C644,1460.0358 699,1460.0358 699,1460.0358 C699,1460.0358 754,1460.0358 754,1470.0358 L754,1533.5161 C754,1543.5161 699,1543.5161 699,1543.5161 C699,1543.5161 644,1543.5161 644,1533.5161 L644,1470.0358 " fill="#438DD5" style="stroke: #3C7FC0; stroke-width: 1.5;"/><path d="M644,1470.0358 C644,1480.0358 699,1480.0358 699,1480.0358 C699,1480.0358 754,1480.0358 754,1470.0358 " fill="none" style="stroke: #3C7FC0; stroke-width: 1.5;"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="63" x="667.5" y="1496.8639">«container»</text><text fill="#FFFFFF" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="55" x="671.5" y="1517.484">MySQL</text><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="90" x="654" y="1535.0001">[Relational store]</text><!--MD5=[de5dc476b5cd49b5a92d294ad2af7d70]
+entity redis--><path d="M724.5,967.4458 C724.5,957.4458 812,957.4458 812,957.4458 C812,957.4458 899.5,957.4458 899.5,967.4458 L899.5,1030.9261 C899.5,1040.9261 812,1040.9261 812,1040.9261 C812,1040.9261 724.5,1040.9261 724.5,1030.9261 L724.5,967.4458 " fill="#438DD5" style="stroke: #3C7FC0; stroke-width: 1.5;"/><path d="M724.5,967.4458 C724.5,977.4458 812,977.4458 812,977.4458 C812,977.4458 899.5,977.4458 899.5,967.4458 " fill="none" style="stroke: #3C7FC0; stroke-width: 1.5;"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="63" x="780.5" y="994.2739">«container»</text><text fill="#FFFFFF" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="43" x="790.5" y="1014.894">Redis</text><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="155" x="734.5" y="1032.4101">[Ephemeral limits and leases]</text><!--MD5=[d37e7b6e4e01e9dcb388f1477493d265]
+entity worker--><rect fill="#438DD5" height="153.4761" style="stroke: #3C7FC0; stroke-width: 1.5;" width="214" x="722" y="1189.5558"/><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="63" x="797.5" y="1212.3839">«container»</text><text fill="#FFFFFF" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="175" x="739.5" y="1233.004">Outbox publisher and</text><text fill="#FFFFFF" font-family="sans-serif" font-size="16" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="88" x="785" y="1254.796">consumers</text><text fill="#FFFFFF" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="112" x="773" y="1272.3121">[Background worker]</text><text fill="#FFFFFF" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="0" x="831" y="1290.7941"/><text fill="#FFFFFF" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="190" x="732" y="1309.862">Processes committed events</text><text fill="#FFFFFF" font-family="sans-serif" font-size="14" lengthAdjust="spacingAndGlyphs" textLength="134" x="762" y="1328.9299">after HTTP checkout</text><!--MD5=[8734ed488f4e6f4c75a636ca484dccca]
+link client to security--><path d="M798.22,704.2358 C815.7,684.6858 836.56,657.0458 846,628.0558 C853.29,605.6558 852.13,597.7958 846,575.0558 C815.39,461.5358 793.66,431.9158 713,346.3758 C699.85,332.4258 684.28,319.4958 668.33,307.9558 " fill="none" id="client-&gt;security" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="664.6,305.2958,669.6099,313.7753,668.6725,308.1966,674.2512,307.2592,664.6,305.2958" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="149" x="838.02" y="476.1129">Sends POST /api/orders</text><text fill="#666666" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="81" x="872.02" y="492.75">[JWT, key, JSON]</text><!--MD5=[bde354e359c7ca562c7064a47b6f17b6]
+link security to controller--><path d="M562.51,316.7958 C559.29,344.8858 555.52,377.8058 552.22,406.5658 " fill="none" id="security-&gt;controller" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="551.65,411.5158,556.6516,403.0315,552.221,406.5486,548.7039,402.118,551.65,411.5158" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="141" x="559.56" y="361.2729">Passes authenticated</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="140" x="561.56" y="378.9789">principal and request</text><!--MD5=[3dde3c07f25b5fa432eb3d9a29fbabdf]
+link controller to orders--><path d="M445.77,490.8658 C330.41,507.3258 162.54,546.0458 228,628.0558 C265.53,675.0758 302.28,641.0958 360,658.0558 C390.9,667.1358 423.91,678.3958 454.21,689.3858 " fill="none" id="controller-&gt;orders" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="458.8,691.0558,451.7222,684.2071,454.1044,689.3379,448.9736,691.7201,458.8,691.0558" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="137" x="229" y="597.9529">Creates or replays an</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="36" x="281" y="615.6589">order</text><!--MD5=[fe0aa0266f48d5d6c69b07ab22d43728]
+link orders to controller--><path d="M558.77,657.6058 C555.98,624.0758 552.7,584.7158 549.94,551.6058 " fill="none" id="orders-&gt;controller" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="549.56,547.0058,546.319,556.3062,549.974,551.9887,554.2915,555.6437,549.56,547.0058" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="120" x="556.76" y="597.9529">Returns order and</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="79" x="578.76" y="615.6589">created flag</text><!--MD5=[577364327fb4e9a2635ede2da7627d69]
+link controller to client--><path d="M642.34,534.4858 C659.15,546.4558 675.51,560.0858 689,575.0558 C721.96,611.6358 745.39,664.0758 758.31,698.1958 " fill="none" id="controller-&gt;client" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="759.92,702.5058,760.5052,692.6744,758.1644,697.8242,753.0146,695.4834,759.92,702.5058" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="110" x="726.07" y="589.9529">Returns 201 with</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="98" x="733.57" y="607.6589">Location or 200</text><text fill="#666666" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="32" x="766.57" y="624.296">[JSON]</text><!--MD5=[181a8acd39d6341a3e9aee7a3d9a4c15]
+link controller to errors--><path d="M445.72,486.5058 C325.42,496.4858 132.2,520.7158 88,575.0558 C58.83,610.9158 91.67,648.1358 134.29,677.3658 " fill="none" id="controller-&gt;errors" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="138.28,680.0458,133.0632,671.6921,134.1374,677.246,128.5835,678.3202,138.28,680.0458" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="112" x="89" y="597.9529">Raises request or</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="93" x="100" y="615.6589">domain errors</text><!--MD5=[702296ab2621defd6a27472622dfadcd]
+link errors to client--><path d="M288.14,667.2158 C311.56,640.0358 342.37,611.5758 377.5,597.0358 C437.86,572.0458 460.02,586.4858 524.5,597.0358 C608.49,610.7758 635.55,610.3158 706,658.0558 C721.82,668.7758 735.99,684.4258 746.94,698.6958 " fill="none" id="errors-&gt;client" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="749.92,702.6658,747.72,693.0658,746.92,698.6658,741.32,697.8658,749.92,702.6658" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="111" x="394" y="589.9529">Returns problem</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="59" x="421.5" y="607.6589">response</text><text fill="#666666" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacingAndGlyphs" textLength="145" x="378.5" y="624.296">[application/problem+json]</text><!--MD5=[f78675b909d4745b152b5058887ef683]
+link orders to redis--><path d="M635.12,809.3058 C678.29,855.4058 732.24,913.0158 769.13,952.4058 " fill="none" id="orders-&gt;redis" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="772.51,956.0158,769.2739,946.7138,769.0908,952.3677,763.4369,952.1846,772.51,956.0158" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="114" x="711.62" y="853.7029">Checks limits and</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="112" x="712.62" y="871.4089">opens lease after</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="51" x="744.62" y="889.1149">commit</text><!--MD5=[f9b7a97b3d6a875c39c020d86f9eb75c]
+link orders to transactions--><path d="M460.05,792.9558 C443.85,806.1358 428.9,821.4458 418,838.8058 C403.43,862.0258 396.04,890.7258 392.48,917.3458 " fill="none" id="orders-&gt;transactions" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="391.89,922.1958,396.9425,913.7417,392.4908,917.2321,389.0004,912.7804,391.89,922.1958" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="141" x="419" y="871.7029">Requests a new order</text><!--MD5=[3ce7dfc9de86f5a56c70a14c277e4323]
+link orders to repos--><path d="M565.7,809.0858 C566.63,907.6858 568.26,1080.7658 569.23,1183.0358 " fill="none" id="orders-&gt;repos" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="569.27,1187.8558,573.1669,1178.8107,569.2129,1182.8562,565.1674,1178.9021,569.27,1187.8558" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="113" x="569.66" y="995.5829">Looks up existing</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="117" x="569.16" y="1013.2889">customer and key</text><!--MD5=[c08f4cfeef27ddfa6093e0fc4030c59c]
+link transactions to repos--><path d="M400.84,1074.9658 C407.11,1103.1858 417.34,1134.4958 434,1159.5558 C440.15,1168.8058 447.37,1177.5958 455.23,1185.8658 " fill="none" id="transactions-&gt;repos" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="458.6,1189.3158,455.1575,1180.0882,455.1004,1185.7448,449.4438,1185.6876,458.6,1189.3158" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="122" x="435" y="1119.4529">Changes stock and</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="108" x="442" y="1137.1589">writes order and</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="47" x="474" y="1154.8649">outbox</text><!--MD5=[8f022172783b3e585292164cb5b29b4a]
+link repos to mysql--><path d="M612.06,1343.4258 C632.29,1380.0258 655.88,1422.7258 673.37,1454.3958 " fill="none" id="repos-&gt;mysql" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="675.62,1458.4558,674.7704,1448.6437,673.2027,1454.079,667.7674,1452.5113,675.62,1458.4558" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="120" x="658.27" y="1398.9329">Reads, commits or</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="62" x="688.77" y="1416.6389">rolls back</text><!--MD5=[0078ec1cb26d6bbf74a209c8f37ec12e]
+link worker to mysql--><path d="M821.63,1343.1858 C816.15,1372.1058 806.61,1404.2758 790,1430.0358 C781.94,1442.5458 770.88,1453.7558 759.24,1463.3658 " fill="none" id="worker-&gt;mysql" style="stroke: #666666; stroke-width: 1.0;"/><polygon fill="#666666" points="755.41,1466.4458,764.9332,1463.9343,759.3102,1463.3171,759.9273,1457.6941,755.41,1466.4458" style="stroke: #666666; stroke-width: 1.0;"/><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="106" x="821.25" y="1389.9329">Polls committed</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="119" x="814.75" y="1407.6389">outbox and writes</text><text fill="#666666" font-family="sans-serif" font-size="13" font-weight="bold" lengthAdjust="spacingAndGlyphs" textLength="53" x="849.25" y="1425.3449">receipts</text><!--MD5=[0212271008e2c3529de001a4469454ac]
+@startuml
+
+
+
+
+
+skinparam defaultTextAlignment center
+
+skinparam wrapWidth 200
+skinparam maxMessageSize 150
+
+skinparam rectangle {
+    StereotypeFontSize 12
+    shadowing false
+}
+
+skinparam database {
+    StereotypeFontSize 12
+    shadowing false
+}
+
+skinparam Arrow {
+    Color #666666
+    FontColor #666666
+    FontSize 12
+}
+
+skinparam rectangle<<boundary>> {
+    Shadowing false
+    StereotypeFontSize 0
+    FontColor #444444
+    BorderColor #444444
+    BorderStyle dashed
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+skinparam rectangle<<person>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #08427B
+    BorderColor #073B6F
+}
+
+skinparam rectangle<<external_person>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #686868
+    BorderColor #8A8A8A
+}
+
+skinparam rectangle<<system>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #1168BD
+    BorderColor #3C7FC0
+}
+
+skinparam rectangle<<external_system>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #999999
+    BorderColor #8A8A8A
+}
+
+skinparam database<<system>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #1168BD
+    BorderColor #3C7FC0
+}
+
+skinparam database<<external_system>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #999999
+    BorderColor #8A8A8A
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+skinparam rectangle<<container>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #438DD5
+    BorderColor #3C7FC0
+}
+
+skinparam database<<container>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #FFFFFF
+    BackgroundColor #438DD5
+    BorderColor #3C7FC0
+}
+
+
+
+
+
+
+
+
+
+
+
+
+skinparam rectangle<<component>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #000000
+    BackgroundColor #85BBF0
+    BorderColor #78A8D8
+}
+
+skinparam database<<component>> {
+    StereotypeFontColor #FFFFFF
+    FontColor #000000
+    BackgroundColor #85BBF0
+    BorderColor #78A8D8
+}
+
+
+
+
+
+title Checkout components and request/response paths
+rectangle "==API client" <<person>> as client
+rectangle "==Spring Boot API\n<size:12>[Container]</size>" <<boundary>> as api {
+  rectangle "==Spring Security\n//<size:12>[JWT resource server]</size>//\n\n Authenticates protected order routes" <<component>> as security
+  rectangle "==OrderController\n//<size:12>[Spring MVC]</size>//\n\n Validates input and maps service outcomes to HTTP" <<component>> as controller
+  rectangle "==API error handling\n//<size:12>[ProblemDetail]</size>//\n\n Maps domain and request errors to HTTP responses" <<component>> as errors
+  rectangle "==OrderService\n//<size:12>[Application service]</size>//\n\n Applies rate limits, resolves idempotency and calls the transactional bean" <<component>> as orders
+  rectangle "==OrderTransactionService\n//<size:12>[Spring transactions]</size>//\n\n Reserves stock and persists orders and outbox rows atomically" <<component>> as transactions
+  rectangle "==Product / Order / Outbox repositories\n//<size:12>[Spring Data JPA]</size>//\n\n Conditional updates, lookups, locks and persistence" <<component>> as repos
+}
+database "==MySQL\n//<size:12>[Relational store]</size>//" <<container>> as mysql
+database "==Redis\n//<size:12>[Ephemeral limits and leases]</size>//" <<container>> as redis
+rectangle "==Outbox publisher and consumers\n//<size:12>[Background worker]</size>//\n\n Processes committed events after HTTP checkout" <<container>> as worker
+client - -> security : "===Sends POST /api/orders\n//<size:12>[JWT, key, JSON]</size>//"
+security - -> controller : "===Passes authenticated principal and request"
+controller - -> orders : "===Creates or replays an order"
+orders - -> controller : "===Returns order and created flag"
+controller - -> client : "===Returns 201 with Location or 200\n//<size:12>[JSON]</size>//"
+controller - -> errors : "===Raises request or domain errors"
+errors - -> client : "===Returns problem response\n//<size:12>[application/problem+json]</size>//"
+orders - -> redis : "===Checks limits and opens lease after commit"
+orders - -> transactions : "===Requests a new order"
+orders - -> repos : "===Looks up existing customer and key"
+transactions - -> repos : "===Changes stock and writes order and outbox"
+repos - -> mysql : "===Reads, commits or rolls back"
+worker - -> mysql : "===Polls committed outbox and writes receipts"
+@enduml
+
+PlantUML version 1.2020.02(Sun Mar 01 15:52:07 IST 2020)
+(GPL source distribution)
+Java Runtime: OpenJDK Runtime Environment
+JVM: OpenJDK 64-Bit Server VM
+Java Version: 25.0.5.1+2-1-26.04.1-Ubuntu
+Operating System: Linux
+Default Encoding: UTF-8
+Language: en
+Country: null
+--></g></svg>

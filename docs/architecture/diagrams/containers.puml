@@ -1,0 +1,30 @@
+@startuml
+!include <C4/C4_Container>
+title FlashSale local runtime
+Person(customer, "Customer / API client")
+Person(operator, "Lab operator")
+System_Boundary(flashsale, "FlashSale local deployment") {
+  Container(api, "API and local dashboard", "Spring Boot / Spring MVC", "Catalog, checkout, fulfillment endpoints and service probes")
+  Container(worker, "Background worker", "Spring Boot scheduled jobs", "Publishes outbox rows, handles queue deliveries and expires reservations")
+  ContainerDb(mysql, "MySQL / Floci RDS", "MySQL + Flyway", "Authoritative products, inventory, orders, outbox and receipts")
+  ContainerDb(redis, "Redis", "Cache and ephemeral state", "Product cache, rate limits and reservation leases")
+  Container(telemetry, "Observability stack", "Prometheus, Alloy, Loki, Tempo, Grafana", "Collects and displays local application telemetry")
+}
+System_Ext(flocimsg, "Floci messaging", "SQS work queues and DLQs, SNS fanout and EventBridge expiry schedule")
+System_Ext(flocidata, "Floci fulfillment", "DynamoDB timeline, S3 invoices and SES email capture")
+System_Ext(flociplatform, "Floci platform", "Cognito, Secrets Manager, SSM, KMS, IAM, STS and CloudWatch Logs")
+Rel(customer, api, "Calls public endpoints", "HTTP / JSON")
+Rel(operator, api, "Uses dashboard and Swagger", "HTTP")
+Rel(operator, telemetry, "Opens dashboards", "Grafana")
+Rel(api, mysql, "Reads and writes transactional data", "JPA")
+Rel(worker, mysql, "Reads outbox and commits status changes and receipts", "JPA")
+Rel(api, redis, "Caches catalog and applies rate limits and leases")
+Rel(worker, redis, "Updates reservation leases")
+Rel(api, flocidata, "Reads timeline and stores or signs invoices", "AWS SDK")
+Rel(worker, flocidata, "Projects status and sends emails", "AWS SDK")
+Rel(worker, flocimsg, "Publishes and consumes events", "AWS SDK")
+Rel(api, flociplatform, "Validates identity, loads settings and runs local probes")
+Rel(worker, flociplatform, "Loads local runtime settings")
+Rel(api, telemetry, "Exposes metrics and emits logs and spans")
+Rel(worker, telemetry, "Exposes metrics and emits logs and spans")
+@enduml
