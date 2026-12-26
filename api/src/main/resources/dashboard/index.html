@@ -4,6 +4,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>FlashSale Cloud Lab · Local AWS Dashboard</title>
+    <script>
+        (() => {
+            try {
+                const savedTheme = localStorage.getItem('flashsale-dashboard-theme');
+                const systemTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+                document.documentElement.dataset.theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : systemTheme;
+            } catch {
+                document.documentElement.dataset.theme = 'dark';
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="/dashboard/styles.css">
 </head>
 <body>
@@ -40,6 +51,7 @@
             <a id="swagger-link" href="/swagger-ui.html" target="_blank" rel="noopener">Swagger UI ↗</a>
             <a id="openapi-link" href="/v3/api-docs" target="_blank" rel="noopener">OpenAPI JSON ↗</a>
             <a id="floci-link" href="http://localhost:4566/_floci/ui" target="_blank" rel="noopener">Floci console ↗</a>
+            <a id="grafana-link" href="http://localhost:3000/" target="_blank" rel="noopener">Grafana observability ↗</a>
             <a id="health-link" href="/actuator/health" target="_blank" rel="noopener">Health ↗</a>
         </div>
     </aside>
@@ -55,6 +67,10 @@
                 <span class="live-pill"><span class="pulse"></span>Live</span>
                 <button id="refresh-btn" class="btn ghost">Refresh</button>
                 <button id="top-journey-btn" class="btn primary">Run order journey</button>
+                <button id="theme-toggle" class="btn ghost theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+                    <span id="theme-icon" class="theme-icon" aria-hidden="true">☀</span>
+                    <span id="theme-label">Light theme</span>
+                </button>
             </div>
         </header>
 
@@ -452,6 +468,10 @@ kubectl -n dev port-forward service/flashsale-api 8080:8080</pre></details>
                 </div>
             </aside>
         </div>
+        <footer class="app-footer">
+            <span>© <span id="current-year"></span> FlashSale Cloud Lab</span>
+            <span class="footer-credit">Made with <span class="footer-heart" aria-label="love">♥</span> by <a href="https://github.com/we13ailab" target="_blank" rel="noopener">@we13ailab</a></span>
+        </footer>
     </main>
 </div>
 <div id="toast-stack" class="toast-stack" aria-live="polite"></div>

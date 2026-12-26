@@ -105,6 +105,10 @@ spec:
               value: "true"
             - name: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
               value: health,info,metrics,prometheus
+            {{- if $root.Values.observability.enabled }}
+            - name: OTEL_TRACES_ENDPOINT
+              value: http://flashsale-observability:4318/v1/traces
+            {{- end }}
           startupProbe:
             httpGet:
               path: /actuator/health

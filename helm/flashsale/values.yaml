@@ -36,6 +36,19 @@ deploymentDashboard:
   clusterName: flashsale-local
   ecrRepository: flashsale/api
 
+observability:
+  enabled: false
+  grafana:
+    image: grafana/grafana:12.3.1
+  prometheus:
+    image: prom/prometheus:v3.8.1
+  loki:
+    image: grafana/loki:3.6.5
+  tempo:
+    image: grafana/tempo:2.10.3
+  alloy:
+    image: grafana/alloy:v1.23.0
+
 api:
   replicas: 1
 worker:

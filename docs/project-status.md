@@ -2,7 +2,7 @@
 
 **Status date: 2026-12-26**
 
-Phases 0–7 are implemented and exercised locally. Floci provides the AWS-compatible services, including a real local k3s cluster for EKS. No real AWS account or resources were used for this status check.
+Phases 0–7 are implemented and exercised locally. The local EKS release now includes end-to-end metrics, logs, and traces through Prometheus, Alloy, Loki, Tempo, and Grafana. Floci provides the AWS-compatible services, including a real local k3s cluster for EKS. No real AWS account or resources were used for this status check.
 
 ## Phase status
 
@@ -16,6 +16,7 @@ Phases 0–7 are implemented and exercised locally. Floci provides the AWS-compa
 | 5 | Complete locally | Floci RDS MySQL datasource, Secrets Manager, SSM, KMS, IAM and STS probes. |
 | 6 | Complete locally | EventBridge reservation expiry, CloudWatch Logs probe, Cognito user/token flow and dashboard controls. API Gateway remains optional. |
 | 7 | Deployed locally | Floci ECR, real Floci EKS/k3s, Helm API and worker workloads, and live dashboard deployment status. |
+| 7 observability | Deployed and checked locally | Prometheus reports API and worker scrape targets up; Alloy ships namespace-scoped pod logs to Loki; OpenTelemetry traces are searchable in Tempo; Grafana provisions business, service, and logs/traces dashboards. |
 | 8 | Remaining | Automate a clean-checkout, isolated and complete end-to-end run. Current unit, HTTP, Floci integration, and MySQL concurrency tests run under Maven verify. |
 | 9 | Remaining | Provision and validate real AWS `dev`, `qa`, and `prod`; create the migration branch and complete the AWS cutover runbook. |
 
@@ -26,13 +27,17 @@ Phases 0–7 are implemented and exercised locally. Floci provides the AWS-compa
 - EKS cluster: `flashsale-local`, status `ACTIVE`
 - Namespace and release: `dev` / `flashsale`
 - ECR repository: `flashsale/api`
-- Image deployed to both workloads: `phase7-dee5947-dirty`
+- Image tag: the deploy script generates `phase7-<short commit SHA>` for both workloads.
 - Rollout: `flashsale-api` 1/1 ready; `flashsale-worker` 1/1 ready
 - Dashboard overview: 19 service cards, including ECR, EKS, and Helm
+- Grafana: `http://localhost:3000` (after the deploy script starts its port-forward)
+- Grafana dashboards: Business Outcomes, Service Operations, and Logs & Traces
+- Prometheus scrape targets: `flashsale-api` and `flashsale-worker`, both `up`
+- Loki and Tempo readiness: `ready`; sampled local query returned 164 recent log entries and Tempo search returned traces
 
 The dashboard gets ECR and EKS metadata from Floci and reads Kubernetes deployment state through a namespace-scoped read-only service account. The API and worker use the same image; only the worker runs background polling. The local API uses Floci RDS MySQL and the shared Compose Redis service.
 
-Run `bash scripts/deploy-floci-eks.sh` to build and push the image, create or reuse the local cluster, install the Helm release, wait for both rollouts, and open the dashboard port-forward. When the script uses Floci `test/test` defaults, it provisions a dedicated Floci IAM deployer key and keeps it in ignored, owner-only `.local/floci-eks-credentials.json`. This key is for local EKS authentication only; it is not an AWS credential and must not be copied into AWS environments.
+Run `bash scripts/deploy-floci-eks.sh` to build and push the image, create or reuse the local cluster, install the Helm release, wait for all app and observability rollouts, and open dashboard and Grafana port-forwards. The script stores a generated Grafana admin password in ignored, owner-only `.local/grafana-admin-password`; anonymous Grafana access is read-only. When the script uses Floci `test/test` defaults, it provisions a dedicated Floci IAM deployer key and keeps it in ignored, owner-only `.local/floci-eks-credentials.json`. This key is for local EKS authentication only; it is not an AWS credential and must not be copied into AWS environments.
 
 ## Verification
 
@@ -49,11 +54,12 @@ helm lint helm/flashsale -f helm/flashsale/values-dev.yaml
 git diff --check
 ```
 
-The live deployment endpoint reported an active cluster, a readable ECR image digest, and both deployments ready at their desired replica counts. The extra RDS container created by verification was stopped afterward; the app database and required local services remain running.
+Rendered Helm telemetry YAML and dashboard JSON parsed successfully. Live checks confirmed Grafana health, all three provisioned data sources, both Prometheus scrape targets up, Loki and Tempo ready, and log/trace data returned. The old `phase5-rds` test containers were stopped; `flashsale-db` and required Floci, EKS, ECR, and Redis containers remain running.
 
 ## Remaining work and limits
 
 - AWS ECR/EKS IAM, VPC/subnets, security groups, workload identity, managed secrets, ingress, and real image-pull behavior are not validated against AWS.
 - QA and prod Helm values exist but have not been deployed.
+- Local telemetry data is ephemeral; the observability pod uses `emptyDir`. AWS managed-service metrics and durable production telemetry still need an AWS-specific rollout.
 - The full clean-checkout order journey is not yet an automated Phase 8 command.
 - Phase 9 AWS provisioning, CI image publishing, migration, and production cutover remain future work.

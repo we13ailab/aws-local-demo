@@ -25,3 +25,6 @@ deploymentDashboard:
   enabled: true
   clusterName: flashsale-local
   ecrRepository: flashsale/api
+
+observability:
+  enabled: true

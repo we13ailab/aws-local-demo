@@ -9,7 +9,7 @@ Use four Spring profiles: `local`, `dev`, `qa`, and `prod`. `local` uses Floci e
 | `qa` | `qa` | QA AWS resources | acceptance and load tests |
 | `prod` | `prod` | production AWS resources | customer traffic |
 
-The local deployment script creates the `dev` namespace and installs one Helm release in Floci EKS. The chart includes QA and prod values for AWS clusters. For actual AWS, prefer separate accounts and clusters for production isolation; still use the matching `dev`, `qa`, or `prod` namespace in each cluster. Namespace names alone are not a security boundary.
+The local deployment script creates the `dev` namespace and installs one Helm release in Floci EKS, including the local observability stack. The chart includes QA and prod values for AWS clusters, with observability disabled by default. For actual AWS, prefer separate accounts and clusters for production isolation; still use the matching `dev`, `qa`, or `prod` namespace in each cluster. Namespace names alone are not a security boundary.
 
 ## Configuration contract
 

@@ -1,0 +1,369 @@
+{{- if .Values.observability.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flashsale-observability-config
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      scrape_timeout: 10s
+      evaluation_interval: 15s
+      external_labels:
+        environment: local
+    scrape_configs:
+      - job_name: flashsale-api
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: [flashsale-api:8080]
+            labels: {service: api, component: api, namespace: {{ .Release.Namespace | quote }}}
+      - job_name: flashsale-worker
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: [flashsale-worker:8080]
+            labels: {service: worker, component: worker, namespace: {{ .Release.Namespace | quote }}}
+  loki.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9096
+    common:
+      path_prefix: /var/loki
+      storage:
+        filesystem:
+          chunks_directory: /var/loki/chunks
+          rules_directory: /var/loki/rules
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+    schema_config:
+      configs:
+        - from: 2024-01-01
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+    limits_config:
+      allow_structured_metadata: true
+      volume_enabled: true
+  tempo.yaml: |
+    server:
+      http_listen_port: 3200
+      grpc_listen_port: 9097
+    distributor:
+      receivers:
+        otlp:
+          protocols:
+            http:
+              endpoint: 0.0.0.0:4318
+    ingester:
+      max_block_duration: 5m
+    compactor:
+      compaction:
+        block_retention: 24h
+    storage:
+      trace:
+        backend: local
+        wal:
+          path: /var/tempo/wal
+        local:
+          path: /var/tempo/blocks
+  grafana-datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://flashsale-observability:9090
+        isDefault: true
+        editable: false
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://flashsale-observability:3100
+        editable: false
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://flashsale-observability:3200
+        editable: false
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: loki
+            tags: [{key: service.name, value: service}]
+            filterByTraceID: true
+            filterBySpanID: false
+          serviceMap:
+            datasourceUid: prometheus
+  grafana-dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: flashsale
+        orgId: 1
+        folder: FlashSale
+        type: file
+        disableDeletion: true
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards
+  business-dashboard.json: |
+    {
+      "uid":"flashsale-business","title":"FlashSale · Business Outcomes","tags":["flashsale","business"],"timezone":"browser","schemaVersion":39,"version":1,"refresh":"15s",
+      "panels":[
+        {"id":1,"type":"timeseries","title":"Orders by outcome","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":0,"y":0},"targets":[{"expr":"sum by (outcome) (rate(flashsale_orders_total[5m]))","legendFormat":"{{ "{{outcome}}" }}"}]},
+        {"id":2,"type":"timeseries","title":"Order processing throughput","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":12,"y":0},"targets":[{"expr":"sum by (outcome) (rate(flashsale_worker_messages_total[5m]))","legendFormat":"{{ "{{outcome}}" }}"}]},
+        {"id":3,"type":"timeseries","title":"Outbox publish outcomes","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":0,"y":8},"targets":[{"expr":"sum by (outcome) (rate(flashsale_outbox_events_total[5m]))","legendFormat":"{{ "{{outcome}}" }}"}]},
+        {"id":4,"type":"timeseries","title":"Product cache hit ratio","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":12,"y":8},"targets":[{"expr":"sum(rate(flashsale_cache_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(flashsale_cache_total[5m])), 1)","legendFormat":"hit ratio"}]}
+      ]
+    }
+  service-dashboard.json: |
+    {
+      "uid":"flashsale-services","title":"FlashSale · Service Operations","tags":["flashsale","services"],"timezone":"browser","schemaVersion":39,"version":1,"refresh":"15s",
+      "panels":[
+        {"id":1,"type":"timeseries","title":"HTTP request rate by service","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":0,"y":0},"targets":[{"expr":"sum by (service, uri) (rate(http_server_requests_seconds_count[5m]))","legendFormat":"{{ "{{service}}" }} {{ "{{uri}}" }}"}]},
+        {"id":2,"type":"timeseries","title":"HTTP p95 latency by service","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":12,"y":0},"targets":[{"expr":"histogram_quantile(0.95, sum by (service, uri, le) (rate(http_server_requests_seconds_bucket[5m])))","legendFormat":"{{ "{{service}}" }} {{ "{{uri}}" }}"}]},
+        {"id":3,"type":"timeseries","title":"JVM heap used","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":0,"y":8},"targets":[{"expr":"sum by (service) (jvm_memory_used_bytes{area=\"heap\"})","legendFormat":"{{ "{{service}}" }}"}]},
+        {"id":4,"type":"timeseries","title":"HTTP 5xx responses","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":8,"w":12,"x":12,"y":8},"targets":[{"expr":"sum by (service) (rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))","legendFormat":"{{ "{{service}}" }}"}]},
+        {"id":5,"type":"logs","title":"Application logs · errors","datasource":{"type":"loki","uid":"loki"},"gridPos":{"h":10,"w":24,"x":0,"y":16},"targets":[{"expr":"{namespace=\"{{ .Release.Namespace }}\", service=~\"flashsale-api|flashsale-worker\"} |~ \"(?i)error|exception\""}]}
+      ]
+    }
+  trace-dashboard.json: |
+    {
+      "uid":"flashsale-tracing","title":"FlashSale · Logs & Traces","tags":["flashsale","tracing","logs"],"timezone":"browser","schemaVersion":39,"version":1,"refresh":"30s",
+      "panels":[
+        {"id":1,"type":"logs","title":"API logs","datasource":{"type":"loki","uid":"loki"},"gridPos":{"h":12,"w":24,"x":0,"y":0},"targets":[{"expr":"{namespace=\"{{ .Release.Namespace }}\", service=\"flashsale-api\"}"}]},
+        {"id":2,"type":"logs","title":"Worker logs","datasource":{"type":"loki","uid":"loki"},"gridPos":{"h":12,"w":24,"x":0,"y":12},"targets":[{"expr":"{namespace=\"{{ .Release.Namespace }}\", service=\"flashsale-worker\"}"}]},
+        {"id":3,"type":"traces","title":"Recent request traces","datasource":{"type":"tempo","uid":"tempo"},"gridPos":{"h":12,"w":24,"x":0,"y":24},"targets":[{"queryType":"traceql","query":"{ resource.service.name != nil }"}]}
+      ]
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flashsale-observability
+  labels:
+    app.kubernetes.io/name: flashsale-observability
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: flashsale-observability
+  ports:
+    - {name: prometheus, port: 9090, targetPort: prometheus}
+    - {name: loki, port: 3100, targetPort: loki}
+    - {name: tempo, port: 3200, targetPort: tempo}
+    - {name: otlp-http, port: 4318, targetPort: otlp-http}
+    - {name: grafana, port: 3000, targetPort: grafana}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flashsale-observability
+  labels:
+    app.kubernetes.io/name: flashsale-observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flashsale-observability
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flashsale-observability
+      annotations:
+        observability-config-revision: {{ .Release.Revision | quote }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: prometheus
+          image: {{ .Values.observability.prometheus.image | quote }}
+          args: ["--config.file=/etc/flashsale-observability/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=24h", "--web.enable-lifecycle"]
+          ports: [{name: prometheus, containerPort: 9090}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: prometheus}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: config, mountPath: /etc/flashsale-observability, readOnly: true}
+            - {name: data, mountPath: /prometheus, subPath: prometheus}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+        - name: loki
+          image: {{ .Values.observability.loki.image | quote }}
+          args: ["-config.file=/etc/flashsale-observability/loki.yaml"]
+          ports: [{name: loki, containerPort: 3100}]
+          readinessProbe:
+            httpGet: {path: /ready, port: loki}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: config, mountPath: /etc/flashsale-observability, readOnly: true}
+            - {name: data, mountPath: /var/loki, subPath: loki}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+        - name: tempo
+          image: {{ .Values.observability.tempo.image | quote }}
+          args: ["-config.file=/etc/flashsale-observability/tempo.yaml"]
+          ports:
+            - {name: tempo, containerPort: 3200}
+            - {name: otlp-http, containerPort: 4318}
+          readinessProbe:
+            httpGet: {path: /ready, port: tempo}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: config, mountPath: /etc/flashsale-observability, readOnly: true}
+            - {name: data, mountPath: /var/tempo, subPath: tempo}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+        - name: grafana
+          image: {{ .Values.observability.grafana.image | quote }}
+          env:
+            - {name: GF_SECURITY_ADMIN_USER, value: admin}
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flashsale-grafana-admin
+                  key: admin-password
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_USERS_DEFAULT_THEME, value: light}
+            - {name: GF_SERVER_ROOT_URL, value: http://localhost:3000/}
+          ports: [{name: grafana, containerPort: 3000}]
+          readinessProbe:
+            httpGet: {path: /api/health, port: grafana}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: config, mountPath: /etc/grafana/provisioning/datasources/datasources.yaml, subPath: grafana-datasources.yaml, readOnly: true}
+            - {name: config, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml, subPath: grafana-dashboards.yaml, readOnly: true}
+            - {name: config, mountPath: /var/lib/grafana/dashboards/business.json, subPath: business-dashboard.json, readOnly: true}
+            - {name: config, mountPath: /var/lib/grafana/dashboards/services.json, subPath: service-dashboard.json, readOnly: true}
+            - {name: config, mountPath: /var/lib/grafana/dashboards/tracing.json, subPath: trace-dashboard.json, readOnly: true}
+            - {name: data, mountPath: /var/lib/grafana/data, subPath: grafana}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+      volumes:
+        - name: config
+          configMap:
+            name: flashsale-observability-config
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flashsale-log-collector
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flashsale-log-collector
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flashsale-log-collector
+subjects:
+  - kind: ServiceAccount
+    name: flashsale-log-collector
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flashsale-log-collector
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flashsale-alloy-config
+data:
+  config.alloy: |
+    discovery.kubernetes "pods" {
+      role = "pod"
+      namespaces {
+        names = [{{ .Release.Namespace | quote }}]
+      }
+    }
+    discovery.relabel "flashsale_pods" {
+      targets = discovery.kubernetes.pods.targets
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+        regex = "flashsale"
+        action = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label = "namespace"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+        target_label = "service"
+        replacement = "flashsale-$1"
+      }
+    }
+    loki.source.kubernetes "flashsale_pods" {
+      targets = discovery.relabel.flashsale_pods.output
+      forward_to = [loki.write.local.receiver]
+    }
+    loki.write "local" {
+      endpoint {
+        url = "http://flashsale-observability:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flashsale-log-collector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flashsale-log-collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flashsale-log-collector
+      annotations:
+        observability-config-revision: {{ .Release.Revision | quote }}
+    spec:
+      serviceAccountName: flashsale-log-collector
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alloy
+          image: {{ .Values.observability.alloy.image | quote }}
+          args: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/tmp/alloy-data", "/etc/alloy/config.alloy"]
+          ports: [{name: http, containerPort: 12345}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: config, mountPath: /etc/alloy, readOnly: true}
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 250m, memory: 384Mi}}
+      volumes:
+        - name: config
+          configMap:
+            name: flashsale-alloy-config
+{{- end }}

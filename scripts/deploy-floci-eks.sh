@@ -19,7 +19,7 @@ if [ -z "${IMAGE_TAG:-}" ]; then
     fi
 fi
 
-for binary in docker aws kubectl helm curl jq; do
+for binary in docker aws kubectl helm curl jq openssl; do
     command -v "$binary" >/dev/null || { echo "$binary is required" >&2; exit 1; }
 done
 
@@ -103,6 +103,16 @@ kubectl -n "$NAMESPACE" create secret generic flashsale-runtime \
     --from-literal=RDS_MASTER_USER_PASSWORD=local-only-password \
     --dry-run=client -o yaml | kubectl apply -f -
 
+GRAFANA_PASSWORD_FILE="$ROOT_DIR/.local/grafana-admin-password"
+mkdir -p "$(dirname "$GRAFANA_PASSWORD_FILE")"
+if [ ! -s "$GRAFANA_PASSWORD_FILE" ]; then
+    (umask 077; openssl rand -hex 24 > "$GRAFANA_PASSWORD_FILE")
+fi
+chmod 600 "$GRAFANA_PASSWORD_FILE"
+kubectl -n "$NAMESPACE" create secret generic flashsale-grafana-admin \
+    --from-file=admin-password="$GRAFANA_PASSWORD_FILE" \
+    --dry-run=client -o yaml | kubectl apply -f -
+
 helm lint helm/flashsale -f helm/flashsale/values-dev.yaml
 helm upgrade --install "$RELEASE_NAME" helm/flashsale \
     --namespace "$NAMESPACE" \
@@ -115,6 +125,8 @@ helm upgrade --install "$RELEASE_NAME" helm/flashsale \
 
 kubectl -n "$NAMESPACE" rollout status deployment/flashsale-api --timeout=15m
 kubectl -n "$NAMESPACE" rollout status deployment/flashsale-worker --timeout=15m
+kubectl -n "$NAMESPACE" rollout status deployment/flashsale-observability --timeout=10m
+kubectl -n "$NAMESPACE" rollout status deployment/flashsale-log-collector --timeout=5m
 kubectl -n "$NAMESPACE" get deployments,pods,services
 
 mkdir -p logs
@@ -126,6 +138,15 @@ nohup kubectl -n "$NAMESPACE" port-forward "service/flashsale-api" "$DASHBOARD_P
     >"$ROOT_DIR/logs/floci-eks-port-forward.log" 2>&1 </dev/null &
 echo $! > "$PORT_FORWARD_PID_FILE"
 
+GRAFANA_PORT=${GRAFANA_PORT:-3000}
+GRAFANA_PORT_FORWARD_PID_FILE="$ROOT_DIR/logs/grafana-port-forward.pid"
+if [ -f "$GRAFANA_PORT_FORWARD_PID_FILE" ] && kill -0 "$(cat "$GRAFANA_PORT_FORWARD_PID_FILE")" 2>/dev/null; then
+    kill "$(cat "$GRAFANA_PORT_FORWARD_PID_FILE")" 2>/dev/null || true
+fi
+nohup kubectl -n "$NAMESPACE" port-forward service/flashsale-observability "$GRAFANA_PORT:3000" \
+    >"$ROOT_DIR/logs/grafana-port-forward.log" 2>&1 </dev/null &
+echo $! > "$GRAFANA_PORT_FORWARD_PID_FILE"
+
 API_URL="http://localhost:$DASHBOARD_PORT"
 for attempt in $(seq 1 60); do
     if curl -fsS "$API_URL/actuator/health" >/dev/null; then break; fi
@@ -136,10 +157,19 @@ curl -fsS "$API_URL/actuator/health" | jq -e '.status == "UP"' >/dev/null
 curl -fsS "$API_URL/dashboard" >/dev/null
 curl -fsS "$API_URL/dev/dashboard/deployment" \
     | jq -e --arg cluster "$CLUSTER_NAME" '.clusterName == $cluster and .enabled == true' >/dev/null
+GRAFANA_URL="http://localhost:$GRAFANA_PORT"
+for attempt in $(seq 1 60); do
+    if curl -fsS "$GRAFANA_URL/api/health" >/dev/null; then break; fi
+    if [ "$attempt" -eq 60 ]; then echo "Grafana port-forward did not become ready" >&2; exit 1; fi
+    sleep 1
+done
+curl -fsS "$GRAFANA_URL/api/health" | jq -e '.database == "ok"' >/dev/null
 
 echo "Local EKS deployment is ready."
 echo "Dashboard: $API_URL/dashboard"
+echo "Grafana:   $GRAFANA_URL (anonymous read-only; admin password in .local/grafana-admin-password)"
 echo "Swagger:   $API_URL/swagger-ui.html"
 echo "Image:     $REPOSITORY_URI:$IMAGE_TAG"
 echo "Deployment: kubectl -n $NAMESPACE get deployments,pods"
 echo "Stop dashboard forwarding: kill $(cat "$PORT_FORWARD_PID_FILE")"
+echo "Stop Grafana forwarding:   kill $(cat "$GRAFANA_PORT_FORWARD_PID_FILE")"

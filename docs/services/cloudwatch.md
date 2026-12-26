@@ -1,6 +1,6 @@
 # Amazon CloudWatch
 
-**Phase 6 — observability probe implemented.** The app emits ECS structured logs and Micrometer order, cache, outbox, and worker metrics. The local-only CloudWatch Logs probe writes a structured event with a generated event ID into Floci. AWS log shipping and metric export use the EKS observability integration selected during migration; the application does not synchronously ship each request log.
+**Phase 6 — probe and local telemetry implemented.** The app emits ECS structured logs and Micrometer order, cache, outbox, and worker metrics. The local-only CloudWatch Logs probe writes a structured event with a generated event ID into Floci. In local Floci EKS, Prometheus scrapes app metrics, Alloy sends namespace-scoped pod logs to Loki, and OpenTelemetry exports traces to Tempo. AWS log shipping and metric export still need a production EKS observability integration; the application does not synchronously ship each request log. See [local observability](observability.md).
 
 **Isolated Floci Logs check:**
 

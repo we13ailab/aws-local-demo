@@ -139,6 +139,52 @@
         button.disabled = busy;
     }
 
+    function initializeTheme() {
+        const root = document.documentElement;
+        const toggle = $('#theme-toggle');
+        const icon = $('#theme-icon');
+        const label = $('#theme-label');
+        const year = $('#current-year');
+        const systemPreference = window.matchMedia('(prefers-color-scheme: light)');
+        let hasSavedPreference = false;
+
+        try {
+            const savedTheme = localStorage.getItem('flashsale-dashboard-theme');
+            hasSavedPreference = savedTheme === 'light' || savedTheme === 'dark';
+        } catch {
+            hasSavedPreference = false;
+        }
+
+        const applyTheme = theme => {
+            const nextTheme = theme === 'light' ? 'light' : 'dark';
+            const nextAction = nextTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+            root.dataset.theme = nextTheme;
+            root.style.colorScheme = nextTheme;
+            toggle.setAttribute('aria-label', nextAction);
+            toggle.title = nextAction;
+            icon.textContent = nextTheme === 'dark' ? '☀' : '☾';
+            label.textContent = nextTheme === 'dark' ? 'Light theme' : 'Dark theme';
+        };
+
+        applyTheme(root.dataset.theme || (systemPreference.matches ? 'light' : 'dark'));
+        year.textContent = String(new Date().getFullYear());
+
+        toggle.addEventListener('click', () => {
+            const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            hasSavedPreference = true;
+            applyTheme(nextTheme);
+            try {
+                localStorage.setItem('flashsale-dashboard-theme', nextTheme);
+            } catch {
+                // The theme still applies for this page view when storage is unavailable.
+            }
+        });
+
+        systemPreference.addEventListener('change', event => {
+            if (!hasSavedPreference) applyTheme(event.matches ? 'light' : 'dark');
+        });
+    }
+
     async function withButton(button, action) {
         if (button && button.dataset.busy === '1') return;
         if (button) {
@@ -1474,6 +1520,7 @@
     $('#journey-form').addEventListener('submit', runJourney);
 
     async function boot() {
+        initializeTheme();
         await Promise.allSettled([loadOverview(), loadActivity()]);
         setInterval(() => {
             if (!document.hidden) {

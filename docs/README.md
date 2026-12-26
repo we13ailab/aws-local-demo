@@ -1,6 +1,6 @@
 # Flash-sale platform: implementation and status
 
-Phases 0–7 have local application code and integration coverage. The `local` profile provisions and exercises AWS-compatible services through Floci; the `/dashboard` UI shows service controls for Phases 0–6 and live ECR/EKS/Helm rollout status for Phase 7. Local diagnostic APIs and the dashboard are mapped only in the `local` profile. AWS-specific infrastructure and identity setup remains deployment work. See the dated [implementation status](project-status.md) for the current cluster, image, rollout, and verification results.
+Phases 0–7 have local application code and integration coverage. The `local` profile provisions and exercises AWS-compatible services through Floci; the `/dashboard` UI shows service controls for Phases 0–6 and live ECR/EKS/Helm rollout status for Phase 7. The Floci EKS release includes a local Prometheus, Loki, Tempo, Alloy, and Grafana stack for metrics, logs, and traces. Local diagnostic APIs and the dashboard are mapped only in the `local` profile. AWS-specific infrastructure and identity setup remains deployment work. See the dated [implementation status](project-status.md) for the current cluster, image, rollout, and verification results.
 
 ## Use case
 
@@ -31,7 +31,7 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 | 4 | SNS, DynamoDB, S3, SES | implemented; SNS fanout, DynamoDB timeline, S3 invoice presign, SES email, and Floci integration tests pass |
 | 5 | Floci RDS, Secrets Manager, SSM, KMS, IAM/STS | implemented locally; Floci datasource and migration integration tests pass |
 | 6 | EventBridge, CloudWatch, Cognito, optional API Gateway | implemented locally; expiry, logs, JWT ownership, and Floci integration tests pass; API Gateway remains optional |
-| 7 | ECR, real Floci EKS, Helm | deployed and verified locally; ECR image `phase7-dee5947-dirty`, active Floci EKS cluster, API and worker each ready at 1/1, dashboard connected; AWS EKS remains a cloud migration check |
+| 7 | ECR, real Floci EKS, Helm, Grafana observability | deployed and verified locally; Prometheus, Loki, Tempo, Alloy, Grafana, API, and worker ready; AWS EKS remains a cloud migration check |
 | 8 | Automated isolated and full journey tests | remaining: automate a clean-checkout full journey; Maven verify currently passes |
 | 9 | `release/aws-migration` branch and AWS migration runbook | remaining: real AWS `dev`, `qa`, and `prod` validation |
 
@@ -41,7 +41,7 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 | --- | --- | --- |
 | [Spring Boot](services/spring-boot.md), [Swagger](services/swagger.md), [MySQL](services/mysql.md), [Redis](services/redis.md) | [SQS](services/sqs.md), [SNS](services/sns.md), [DynamoDB](services/dynamodb.md), [S3](services/s3.md), [SES](services/ses.md), [EventBridge](services/eventbridge.md), [Cognito](services/cognito.md) | [RDS](services/rds.md), [Secrets Manager](services/secrets-manager.md), [SSM](services/ssm.md), [KMS](services/kms.md), [IAM and STS](services/iam-sts.md), [CloudWatch](services/cloudwatch.md), [API Gateway](services/api-gateway.md), [ECR](services/ecr.md), [EKS](services/eks.md), [Helm](services/helm.md) |
 
-Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps. The mandatory coding and architecture rules for all contributors and agents are in [technical requirements](tech-requirements.md).
+Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources and [observability guide](services/observability.md) for Grafana dashboards and telemetry. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps. The mandatory coding and architecture rules for all contributors and agents are in [technical requirements](tech-requirements.md).
 
 The implemented API walkthroughs are [Phase 0–1](phase-01.md), [Phase 2](phase-02.md), the [service guides](services/), and the [local dashboard guide](services/floci-dashboard.md). The interactive `/dashboard` and the `postman/` collection exercise service workflows through Phase 6 and show the Phase 7 ECR/EKS/Helm rollout; order API requests use Cognito bearer tokens. The Overview includes 19 service cards, including ECR, EKS, and Helm.
 

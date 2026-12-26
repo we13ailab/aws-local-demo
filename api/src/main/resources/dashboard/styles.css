@@ -1,4 +1,5 @@
 :root {
+    color-scheme: dark;
     --bg: #0b1220;
     --bg-soft: #101a2e;
     --panel: #131f36;
@@ -335,6 +336,119 @@ pre.json { margin: 10px 0 0; background: rgba(9, 15, 28, .8); border-radius: 9px
 .toast.ok { border-color: rgba(34, 197, 94, .45); }
 .toast.error { border-color: rgba(239, 68, 68, .5); }
 @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Themes and footer */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f4f7fb;
+    --bg-soft: #e8eef7;
+    --panel: #ffffff;
+    --panel-2: #f2f5fa;
+    --border: #d5deeb;
+    --text: #182338;
+    --muted: #5b6b82;
+    --accent: #d97706;
+    --accent-2: #a85300;
+    --blue: #1d5fd1;
+    --green: #16804a;
+    --red: #c12e37;
+    --amber: #a56100;
+    --purple: #6941c6;
+    --shadow: 0 12px 30px rgba(26, 42, 67, .09);
+}
+
+:root[data-theme="light"] body {
+    background:
+        radial-gradient(1100px 500px at 85% -10%, rgba(79, 140, 255, .10), transparent 60%),
+        radial-gradient(900px 450px at 0% 100%, rgba(255, 153, 0, .08), transparent 55%),
+        var(--bg);
+}
+:root[data-theme="light"] code { color: #22477d; background: rgba(29, 95, 209, .09); }
+:root[data-theme="light"] .sidebar { background: rgba(255, 255, 255, .9); }
+:root[data-theme="light"] .nav-item:hover { background: rgba(29, 95, 209, .08); }
+:root[data-theme="light"] .nav-item.active { color: #713f00; background: linear-gradient(90deg, rgba(217, 119, 6, .14), rgba(217, 119, 6, .04)); }
+:root[data-theme="light"] .nav-ico,
+:root[data-theme="light"] .nav-ico.ddb { color: #214f9a; background: rgba(29, 95, 209, .12); }
+:root[data-theme="light"] .nav-ico.sqs,
+:root[data-theme="light"] .nav-ico.ses { color: #7a4300; background: rgba(217, 119, 6, .13); }
+:root[data-theme="light"] .nav-ico.sns { color: #5733a5; background: rgba(105, 65, 198, .12); }
+:root[data-theme="light"] .nav-ico.s3 { color: #11623a; background: rgba(22, 128, 74, .12); }
+:root[data-theme="light"] .live-pill { color: #12613a; background: rgba(22, 128, 74, .09); border-color: rgba(22, 128, 74, .24); }
+:root[data-theme="light"] .btn:hover { border-color: #a8b8cf; background: #e8eef7; }
+:root[data-theme="light"] .btn.primary { color: #281500; }
+:root[data-theme="light"] .btn.warning { color: #9b2029; }
+:root[data-theme="light"] .btn.success { color: #12613a; }
+:root[data-theme="light"] .panel,
+:root[data-theme="light"] .activity-rail { background: var(--panel); }
+:root[data-theme="light"] .stat,
+:root[data-theme="light"] .service-card { background: linear-gradient(160deg, #fff, #f7f9fc); }
+:root[data-theme="light"] .pipe-node,
+:root[data-theme="light"] .result-box,
+:root[data-theme="light"] .step-card,
+:root[data-theme="light"] .artifact-block,
+:root[data-theme="light"] .queue-card,
+:root[data-theme="light"] .email-card,
+:root[data-theme="light"] .probe-box,
+:root[data-theme="light"] .activity-item { background: var(--panel-2); }
+:root[data-theme="light"] .badge { color: #214f9a; background: rgba(29, 95, 209, .08); }
+:root[data-theme="light"] .pipe-tag { color: #214f9a; background: rgba(29, 95, 209, .1); }
+:root[data-theme="light"] .service-icon { color: #7a4300; background: rgba(217, 119, 6, .12); }
+:root[data-theme="light"] .service-card[data-service="sns"] .service-icon { color: #5733a5; }
+:root[data-theme="light"] .service-card[data-service="dynamodb"] .service-icon { color: #214f9a; }
+:root[data-theme="light"] .service-card[data-service="s3"] .service-icon { color: #11623a; }
+:root[data-theme="light"] .service-card[data-service="ses"] .service-icon { color: #7a4300; }
+:root[data-theme="light"] .service-resource { color: #22477d; background: rgba(29, 95, 209, .07); }
+:root[data-theme="light"] .result-box.error { color: #9b2029; }
+:root[data-theme="light"] table.data td,
+:root[data-theme="light"] .sub-row { border-color: rgba(110, 129, 155, .25); }
+:root[data-theme="light"] table.data tr:hover td { background: rgba(29, 95, 209, .04); }
+:root[data-theme="light"] .status-chip { color: #46566d; }
+:root[data-theme="light"] .status-chip.ok,
+:root[data-theme="light"] .status-chip.CONFIRMED,
+:root[data-theme="light"] .status-chip.CREATED,
+:root[data-theme="light"] .status-chip.ACTIVE { color: #12613a; }
+:root[data-theme="light"] .status-chip.info,
+:root[data-theme="light"] .status-chip.PLACED,
+:root[data-theme="light"] .status-chip.PROBE,
+:root[data-theme="light"] .status-chip.UPDATING { color: #214f9a; }
+:root[data-theme="light"] .status-chip.warn { color: #7a4300; }
+:root[data-theme="light"] .status-chip.error,
+:root[data-theme="light"] .status-chip.CANCELLED { color: #9b2029; }
+:root[data-theme="light"] input,
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] select { color: var(--text); background: #fff; border-color: var(--border); }
+:root[data-theme="light"] .flow-list li > span { color: #7a4300; }
+:root[data-theme="light"] .chip { color: #214f9a; }
+:root[data-theme="light"] .info-note { color: #214f9a; }
+:root[data-theme="light"] .email-body,
+:root[data-theme="light"] details.raw-details pre,
+:root[data-theme="light"] pre.json,
+:root[data-theme="light"] .activity-details pre { color: #26364e; background: #eef2f8; }
+:root[data-theme="light"] .activity-head { border-color: var(--border); }
+:root[data-theme="light"] .svc-tag { color: #214f9a; background: rgba(29, 95, 209, .1); }
+:root[data-theme="light"] .svc-tag[data-svc="sqs"],
+:root[data-theme="light"] .svc-tag[data-svc="ses"] { color: #7a4300; }
+:root[data-theme="light"] .svc-tag[data-svc="sns"] { color: #5733a5; }
+:root[data-theme="light"] .svc-tag[data-svc="s3"] { color: #11623a; }
+:root[data-theme="light"] .toast { background: #fff; }
+
+.theme-toggle { min-width: 122px; }
+.theme-icon { font-size: 15px; line-height: 1; }
+.app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+    padding: 14px 4px 2px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+}
+.footer-credit { display: inline-flex; align-items: center; gap: 5px; }
+.footer-heart { color: var(--red); font-size: 15px; line-height: 1; }
+.app-footer a { color: var(--accent-2); font-weight: 650; }
 
 /* Responsive */
 @media (max-width: 1220px) {

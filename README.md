@@ -12,6 +12,8 @@ Phase 3 adds outbox publishing to SQS `order-work`, an order worker that confirm
 
 An interactive local dashboard is served at `http://localhost:8080/dashboard`. It shows MySQL counts, live SQS queues, SNS subscriptions, DynamoDB timeline items, S3 objects, captured SES emails, a behind-the-scenes activity feed, manual worker triggers, service probes, and a one-click order journey. A Postman collection and environment are in [`postman/`](postman/); order API requests require a Cognito access token and matching customer ID.
 
+The local Floci EKS deployment also includes Grafana at `http://localhost:3000`, with Prometheus metrics, Loki logs, and Tempo traces for the API and worker. See the [observability guide](docs/services/observability.md) for dashboards and setup.
+
 ## Start and check
 
 Start the full local stack (MySQL, Redis, Floci, and the API):

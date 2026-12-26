@@ -1,9 +1,10 @@
 # Local dashboards
 
-There are two local inspection tools:
+There are three local inspection tools:
 
 1. **Application demo dashboard** at `http://localhost:8080/dashboard` when running the Compose API, or `http://localhost:18080/dashboard` after the local EKS deployment script starts its port-forward (mapped only in the `local` profile).
 2. **Floci console** at `http://localhost:4566/_floci/ui` for raw emulator resources.
+3. **Grafana** at `http://localhost:3000` after the Floci EKS deployment script starts its port-forward.
 
 ## Application demo dashboard
 
@@ -20,10 +21,13 @@ The dashboard is a self-contained static SPA served from `api/src/main/resources
 - **Events & Identity:** EventBridge expiry rule and queue, manual expiry tick, local Cognito user signup/confirmation/token issuance, and CloudWatch Logs probe.
 - **ECR · EKS · Helm:** current image tag and digest, cluster state, API and worker replica readiness, and a derived step-by-step deployment status.
 - **Behind the scenes:** live activity rail showing AWS calls, worker processing, outbox publishes, probe results, and circuit-breaker fallbacks with expandable payload details.
+- **Grafana observability:** the sidebar link opens the locally provisioned Grafana dashboards for business metrics, API/worker service metrics, logs, and traces.
+
+Use the top-bar theme button to switch between light and dark themes. The dashboard follows the system theme until a choice is made, then saves that choice in browser storage. The footer shows the current year and credits @we13ailab.
 
 All dashboard APIs are `@Profile("local")` controllers; `prod` does not map the dashboard or `/dev/**`. Local demo credentials live only in the `local` profile and `compose.yaml`.
 
-The Phase 7 deployment page reads ECR/EKS metadata through the local AWS endpoint and reads Kubernetes deployments with a namespaced read-only service account. Run `scripts/deploy-floci-eks.sh` from the host to build and push the image, create or reuse the cluster, install the Helm API and worker release, and check rollout health. As of 2026-12-26, the local cluster is active and both workloads are ready at 1/1 replicas. The Overview includes 19 cards covering services implemented through Phase 7.
+The Phase 7 deployment page reads ECR/EKS metadata through the local AWS endpoint and reads Kubernetes deployments with a namespaced read-only service account. Run `scripts/deploy-floci-eks.sh` from the host to build and push the image, create or reuse the cluster, install the Helm API, worker, and observability workloads, and check rollout health. Grafana links from the sidebar when deployed by this script. See the [observability guide](observability.md) for data sources, dashboards, and retention limits. The Overview includes 19 cards covering services implemented through Phase 7.
 
 ## Postman
 

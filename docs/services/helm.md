@@ -1,6 +1,6 @@
 # Helm and Kubernetes environments
 
-**Phase 7 — local chart deployed.** `helm/flashsale` deploys a non-root API pod and a separate worker pod from the same ECR image. The API serves the interactive dashboard; only the worker has polling enabled. The dashboard includes controls for implemented services and a deployment page that reads ECR image metadata, EKS cluster state, and Kubernetes rollout readiness. The current Floci EKS release is in `dev`; `values-qa.yaml` and `values-prod.yaml` are for AWS clusters and use AWS credentials plus an externally created `flashsale-runtime` Secret. No secret values are stored in Helm values.
+**Phase 7 — local chart deployed.** `helm/flashsale` deploys a non-root API pod and a separate worker pod from the same ECR image. The API serves the interactive dashboard; only the worker has polling enabled. In local `values-dev.yaml`, Helm also deploys Prometheus, Loki, Tempo, Grafana, and Alloy for metrics, traces, and namespace-scoped pod logs. The dashboard includes controls for implemented services and a deployment page that reads ECR image metadata, EKS cluster state, and Kubernetes rollout readiness. The current Floci EKS release is in `dev`; `values-qa.yaml` and `values-prod.yaml` leave observability disabled and use AWS credentials plus an externally created `flashsale-runtime` Secret. The local deploy script generates the Grafana admin password into ignored, owner-only `.local/grafana-admin-password`; no password is stored in Helm values.
 
 **Local deployment and checks:**
 
