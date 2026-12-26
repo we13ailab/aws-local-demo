@@ -1,6 +1,6 @@
 # Redis
 
-**Phase 2.** Use a Docker Redis container for product cache, reservation TTL, and rate limiting. MySQL remains authoritative; expiry in Redis must not silently cancel a committed order.
+**Phase 2.** A Docker Redis container is present, but the application integration is pending. It will provide product cache, reservation TTL, and rate limiting. MySQL remains authoritative; expiry in Redis must not silently cancel a committed order.
 
 **Isolated check after the Compose stack exists:**
 

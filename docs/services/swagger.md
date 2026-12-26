@@ -1,8 +1,8 @@
 # Swagger / OpenAPI
 
-**Phase 0.** Use springdoc OpenAPI 3.x, which supports Spring Boot 4. Document request schemas, response examples, errors, idempotency headers, and local diagnostic endpoints. Keep `/dev` endpoints under the `local` profile only.
+**Phase 0.** springdoc OpenAPI 3.x is installed. Product, inventory, and order endpoints are generated in the API contract. Response examples and future local diagnostic endpoints will be added with their phases; `/dev` endpoints will be limited to the `local` profile.
 
-**Planned check:**
+**Check:**
 
 ```bash
 curl -fsS http://localhost:8080/v3/api-docs | jq '.paths | keys'

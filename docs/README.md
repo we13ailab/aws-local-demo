@@ -1,6 +1,6 @@
 # Flash-sale platform: implementation plan
 
-This is a planning document. The workspace has no application code yet. AWS CLI commands below exercise Floci directly once it is running. `curl` commands for `/api` and `/dev` describe APIs we will implement in later phases.
+Phases 0 and 1 now have application code. AWS CLI commands below exercise Floci directly once it is running. API calls for later phases, especially `/dev` probes, are still planned and are not yet implemented.
 
 ## Use case
 
@@ -24,8 +24,8 @@ Commands assume a Unix shell and the exports above. A later `compose.yaml` will 
 
 | Phase | Deliverable | Primary checks |
 | --- | --- | --- |
-| 0 | Java 21, Spring Boot 4.x, Swagger, Compose, health | API starts; OpenAPI renders |
-| 1 | Product, inventory, order, MySQL migrations | CRUD and no overselling |
+| 0 | Java 21, Spring Boot 4.x, Swagger, Compose, health | implemented; API and OpenAPI tests pass |
+| 1 | Product, inventory, order, MySQL migrations | implemented; stock and idempotency tests pass |
 | 2 | Redis cache and rate limits | hit, miss, TTL, throttling |
 | 3 | SQS, outbox, worker, DLQ | retry and idempotency |
 | 4 | SNS, DynamoDB, S3, SES | status fanout, timeline, invoice, email |
@@ -41,7 +41,9 @@ Commands assume a Unix shell and the exports above. A later `compose.yaml` will 
 | --- | --- | --- |
 | [Spring Boot](services/spring-boot.md), [Swagger](services/swagger.md), [MySQL](services/mysql.md), [Redis](services/redis.md) | [SQS](services/sqs.md), [SNS](services/sns.md), [DynamoDB](services/dynamodb.md), [S3](services/s3.md), [SES](services/ses.md), [EventBridge](services/eventbridge.md), [Cognito](services/cognito.md) | [RDS](services/rds.md), [Secrets Manager](services/secrets-manager.md), [SSM](services/ssm.md), [KMS](services/kms.md), [IAM and STS](services/iam-sts.md), [CloudWatch](services/cloudwatch.md), [API Gateway](services/api-gateway.md), [ECR](services/ecr.md), [EKS](services/eks.md), [Helm](services/helm.md) |
 
-See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps.
+Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps.
+
+The implemented API walkthrough is [Phase 0–1](phase-01.md).
 
 ## End-to-end journey to implement
 
@@ -55,7 +57,7 @@ See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `pr
 These final commands become runnable after the matching phases:
 
 ```bash
-./mvnw verify
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -pl api -am verify
 ./scripts/smoke-isolated.sh
 ./scripts/e2e.sh
 helm test flashsale --namespace dev --logs
