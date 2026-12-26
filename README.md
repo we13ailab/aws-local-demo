@@ -12,16 +12,51 @@ Phase 3 adds outbox publishing to SQS `order-work`, an order worker that confirm
 
 An interactive local dashboard is served at `http://localhost:8080/dashboard`. It shows MySQL counts, live SQS queues, SNS subscriptions, DynamoDB timeline items, S3 objects, captured SES emails, a behind-the-scenes activity feed, manual worker triggers, service probes, and a one-click order journey across all five AWS services. A Postman collection and environment are in [`postman/`](postman/).
 
-Run with Docker Compose:
+## Start and check
+
+Start the full local stack (MySQL, Redis, Floci, and the API):
 
 ```bash
 docker compose up --build -d
-curl http://localhost:8080/actuator/health
-curl http://localhost:8080/v3/api-docs
+docker compose ps
+```
+
+| What | URL |
+| --- | --- |
+| Local dashboard | http://localhost:8080/dashboard |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| OpenAPI document | http://localhost:8080/v3/api-docs |
+| Health check | http://localhost:8080/actuator/health |
+| Floci console | http://localhost:4566/_floci/ui |
+
+The Floci console starts on demand and needs Docker socket access. The local dashboards are intended for local inspection; CLI and HTTP checks remain reproducible.
+
+Check the API and run the smoke flow:
+
+```bash
+curl -fsS http://localhost:8080/actuator/health
+curl -fsS http://localhost:8080/v3/api-docs | jq -r '.openapi, (.paths | length)'
+curl -fsS -o /dev/null -w "dashboard HTTP %{http_code}\n" http://localhost:8080/dashboard
+curl -fsS -o /dev/null -w "swagger HTTP %{http_code}\n" http://localhost:8080/swagger-ui.html
 bash scripts/smoke-api.sh
 ```
 
-Swagger UI: `http://localhost:8080/swagger-ui.html`. Local dashboard: `http://localhost:8080/dashboard`. Floci dashboard: `http://localhost:4566/_floci/ui` (starts on demand and needs Docker socket access). The dashboards are intended for local inspection; CLI and HTTP checks remain reproducible.
+Run the one-click order journey from the dashboard, or via API:
+
+```bash
+curl -fsS -X POST http://localhost:8080/dev/dashboard/journey \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":"demo","productName":"Demo product","priceCents":1999,"quantity":2}' | jq '{ok, durationMs, order, timeline, invoiceUrl, emails}'
+```
+
+Useful operations:
+
+```bash
+docker compose logs -f api
+docker compose down
+```
+
+The interactive dashboard and `/dev/**` endpoints are mapped only when the `local` profile is active.
 
 ## Profiles and safety defaults
 
