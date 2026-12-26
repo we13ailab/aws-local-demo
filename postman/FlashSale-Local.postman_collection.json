@@ -1,0 +1,616 @@
+{
+  "info": {
+    "name": "FlashSale Cloud Lab API",
+    "description": "End-to-end local demo collection: products, inventory, idempotent orders, fulfillment timeline/invoice endpoints, local diagnostics, and dashboard backend APIs.\n\nStart stack with `docker compose up --build -d`, then import `postman/FlashSale-Local.postman_environment.json` and select it. The `local` Spring profile enables `/dev/probes/**` and `/dev/dashboard/**`; `prod` does not map them.\n\nRun the collection with the Collection Runner in order. Tests capture `productId`, `orderId`, `sqsProbeId`, and `snsEventId` into the environment for later requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Platform",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/actuator/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('health is UP', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI document",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v3/api-docs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('OpenAPI 3 document lists orders and dashboard paths', function () {",
+                  "  const doc = pm.response.json();",
+                  "  pm.expect(doc.openapi).to.match(/^3\\./);",
+                  "  pm.expect(doc.paths).to.have.property('/api/orders');",
+                  "  pm.expect(doc.paths).to.have.property('/api/orders/{id}/timeline');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Swagger UI (open in browser)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/swagger-ui.html"
+          }
+        },
+        {
+          "name": "Local dashboard (open in browser)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalog & Inventory",
+      "item": [
+        {
+          "name": "Create product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('product created', function () {",
+                  "  pm.expect(pm.response.code).to.equal(201);",
+                  "  const product = pm.response.json();",
+                  "  pm.expect(product.id).to.be.a('number');",
+                  "  pm.environment.set('productId', String(product.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"postman-{{$timestamp}}\",\n  \"name\": \"Postman demo product\",\n  \"priceCents\": 2499\n}"
+            },
+            "url": "{{baseUrl}}/api/products"
+          }
+        },
+        {
+          "name": "Get product",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('product returned', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(String(pm.response.json().id)).to.eql(pm.environment.get('productId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adjust inventory (+5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('stock adjusted', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(pm.response.json().availableQuantity).to.be.at.least(5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delta\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/inventory/{{productId}}/adjustments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Place order (idempotent)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('idempotencyKey')) {",
+                  "  pm.environment.set('idempotencyKey', `postman-${Date.now()}`);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('order placed or replayed', function () {",
+                  "  pm.expect([200, 201]).to.include(pm.response.code);",
+                  "  const order = pm.response.json();",
+                  "  pm.expect(order.id).to.be.a('string');",
+                  "  pm.environment.set('orderId', order.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"postman-customer\",\n  \"productId\": {{productId}},\n  \"quantity\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/orders"
+          }
+        },
+        {
+          "name": "Replay order with same Idempotency-Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"postman-customer\",\n  \"productId\": {{productId}},\n  \"quantity\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('replay returns same order', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.environment.get('orderId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get order",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "Cancel order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('order cancelled or conflict reported', function () {",
+                  "  pm.expect([200, 409]).to.include(pm.response.code);",
+                  "  if (pm.response.code === 200) {",
+                  "    pm.expect(pm.response.json().status).to.eql('CANCELLED');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Order Fulfillment",
+      "item": [
+        {
+          "name": "Get order timeline",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/timeline"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('timeline returns a list', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invoice",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/invoice"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('invoice stored', function () {",
+                  "  pm.expect(pm.response.code).to.equal(201);",
+                  "  pm.expect(pm.response.json().objectKey).to.eql(`invoices/${pm.environment.get('orderId')}.json`);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get presigned invoice URL",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/invoice-url"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('presigned URL returned', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.url).to.include('X-Amz-Signature=');",
+                  "  pm.expect(body.presignedUrl).to.eql(body.url);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Local Diagnostics",
+      "item": [
+        {
+          "name": "Redis probe",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/probes/redis"
+          }
+        },
+        {
+          "name": "Send SQS probe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('probe sent', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.sent).to.eql(true);",
+                  "  pm.environment.set('sqsProbeId', body.correlationId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fail\": false\n}"
+            },
+            "url": "{{baseUrl}}/dev/probes/sqs"
+          }
+        },
+        {
+          "name": "Get SQS probe receipt",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/probes/sqs/{{sqsProbeId}}"
+          }
+        },
+        {
+          "name": "Send failing SQS probe",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fail\": true\n}"
+            },
+            "url": "{{baseUrl}}/dev/probes/sqs"
+          }
+        },
+        {
+          "name": "Redrive order-work DLQ",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/probes/sqs/redrive"
+          }
+        },
+        {
+          "name": "Publish SNS probe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('probe published', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.published).to.eql(true);",
+                  "  pm.environment.set('snsEventId', body.eventId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"postman-sns-probe\"\n}"
+            },
+            "url": "{{baseUrl}}/dev/probes/sns"
+          }
+        },
+        {
+          "name": "Get SNS probe fanout status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/probes/sns/{{snsEventId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Local Dashboard",
+      "item": [
+        {
+          "name": "Overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/overview"
+          }
+        },
+        {
+          "name": "Activity feed",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/activity?limit=80"
+          }
+        },
+        {
+          "name": "Clear activity feed",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/dev/dashboard/activity"
+          }
+        },
+        {
+          "name": "Inspect SQS queues",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/sqs"
+          }
+        },
+        {
+          "name": "Inspect SNS topic",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/sns"
+          }
+        },
+        {
+          "name": "Inspect DynamoDB table",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/dynamodb"
+          }
+        },
+        {
+          "name": "Query DynamoDB timeline by order",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/dynamodb/timeline?orderId={{orderId}}"
+          }
+        },
+        {
+          "name": "Write DynamoDB probe item",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"postman-dynamo-probe\"\n}"
+            },
+            "url": "{{baseUrl}}/dev/dashboard/dynamodb/probe"
+          }
+        },
+        {
+          "name": "Inspect S3 bucket",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/s3"
+          }
+        },
+        {
+          "name": "Upload S3 probe object",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/s3/probe"
+          }
+        },
+        {
+          "name": "Create invoice for order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/dev/dashboard/s3/invoice"
+          }
+        },
+        {
+          "name": "Inspect SES and captured inbox",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/ses"
+          }
+        },
+        {
+          "name": "Send SES test email",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toAddress\": \"postman@example.com\",\n  \"subject\": \"Postman SES probe\",\n  \"message\": \"Hello from the Postman collection.\"\n}"
+            },
+            "url": "{{baseUrl}}/dev/dashboard/ses/probe"
+          }
+        },
+        {
+          "name": "Publish pending outbox events",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/workers/outbox"
+          }
+        },
+        {
+          "name": "Poll order worker once",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/workers/order"
+          }
+        },
+        {
+          "name": "Poll timeline worker once",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/workers/timeline"
+          }
+        },
+        {
+          "name": "Poll notification worker once",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/workers/notification"
+          }
+        },
+        {
+          "name": "Run full order journey",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"postman-journey\",\n  \"productName\": \"Postman journey product\",\n  \"priceCents\": 1999,\n  \"quantity\": 2\n}"
+            },
+            "url": "{{baseUrl}}/dev/dashboard/journey"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('journey completed across all services', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.ok).to.eql(true);",
+                  "  pm.expect(body.steps.length).to.be.at.least(8);",
+                  "  pm.expect(body.timeline.length).to.be.at.least(2);",
+                  "  pm.expect(body.emails.length).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -17,5 +17,13 @@ public class OrderEventPayload {
         return json.writeValueAsString(new OrderStatusEvent(orderId.toString(), status.name()));
     }
 
+    public String status(String orderId, OrderStatus status) {
+        return status(UUID.fromString(orderId), status);
+    }
+
+    public String statusOf(String payload) {
+        return json.readTree(payload).get("status").asString();
+    }
+
     private record OrderStatusEvent(String orderId, String status) {}
 }

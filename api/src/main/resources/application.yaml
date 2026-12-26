@@ -32,6 +32,51 @@ app:
     rate-limit:
       max-requests: ${ORDER_RATE_LIMIT_MAX:20}
       window: ${ORDER_RATE_LIMIT_WINDOW:1m}
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    endpoint: ${AWS_ENDPOINT_URL:}
+    public-endpoint: ${AWS_PUBLIC_ENDPOINT_URL:}
+    access-key: ${AWS_ACCESS_KEY_ID:}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:}
+    account-id: ${AWS_ACCOUNT_ID:000000000000}
+  messaging:
+    enabled: ${MESSAGING_ENABLED:true}
+    scheduling-enabled: ${MESSAGING_SCHEDULING_ENABLED:true}
+    provision-resources: ${MESSAGING_PROVISION_RESOURCES:false}
+    outbox:
+      poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:1000}
+      batch-size: ${OUTBOX_BATCH_SIZE:20}
+      initial-backoff-ms: ${OUTBOX_INITIAL_BACKOFF_MS:1000}
+      max-backoff-ms: ${OUTBOX_MAX_BACKOFF_MS:30000}
+    sqs:
+      order-work-queue: ${ORDER_WORK_QUEUE:order-work}
+      order-work-dlq: ${ORDER_WORK_DLQ:order-work-dlq}
+      poll-interval-ms: ${ORDER_WORK_POLL_INTERVAL_MS:1000}
+      max-messages: ${ORDER_WORK_MAX_MESSAGES:5}
+      visibility-timeout-ms: ${ORDER_WORK_VISIBILITY_TIMEOUT_MS:30000}
+      retry-delay-ms: ${ORDER_WORK_RETRY_DELAY_MS:5000}
+      max-receive-count: ${ORDER_WORK_MAX_RECEIVE_COUNT:3}
+      wait-time-ms: ${SQS_WAIT_TIME_MS:1000}
+    sns:
+      order-events-topic: ${ORDER_EVENTS_TOPIC:order-events}
+      timeline-queue: ${TIMELINE_QUEUE:timeline-work}
+      timeline-dlq: ${TIMELINE_DLQ:timeline-work-dlq}
+      notification-queue: ${NOTIFICATION_QUEUE:notification-work}
+      notification-dlq: ${NOTIFICATION_DLQ:notification-work-dlq}
+      poll-interval-ms: ${PROJECTION_POLL_INTERVAL_MS:1000}
+      max-messages: ${PROJECTION_MAX_MESSAGES:5}
+      visibility-timeout-ms: ${PROJECTION_VISIBILITY_TIMEOUT_MS:30000}
+      retry-delay-ms: ${PROJECTION_RETRY_DELAY_MS:5000}
+      max-receive-count: ${PROJECTION_MAX_RECEIVE_COUNT:3}
+      wait-time-ms: ${PROJECTION_WAIT_TIME_MS:1000}
+    s3:
+      invoices-bucket: ${INVOICES_BUCKET:flashsale-documents}
+      presign-ttl: ${INVOICE_URL_TTL:5m}
+    dynamodb:
+      timeline-table: ${ORDER_TIMELINE_TABLE:order-timeline}
+    ses:
+      from-address: ${SES_FROM_ADDRESS:sender@example.com}
+      to-address: ${SES_TO_ADDRESS:buyer@example.com}
 resilience4j:
   circuitbreaker:
     instances:
@@ -42,6 +87,50 @@ resilience4j:
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
+      sqs:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      sns:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      dynamodb:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      s3:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      ses:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+  retry:
+    instances:
+      sqs:
+        max-attempts: 3
+        wait-duration: 100ms
+  timelimiter:
+    instances:
+      sqs:
+        timeout-duration: 5s
 management:
   metrics:
     tags:

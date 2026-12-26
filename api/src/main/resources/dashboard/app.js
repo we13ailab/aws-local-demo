@@ -1,0 +1,1056 @@
+(() => {
+    'use strict';
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+    const viewMeta = {
+        overview: ['Overview', 'Live resources, order workflow, and behind-the-scenes activity.'],
+        journey: ['Order Journey', 'One click drives a single order through every local AWS service.'],
+        sqs: ['Amazon SQS', 'Inspect queues, send probes, exercise retries, and redrive the DLQ.'],
+        sns: ['Amazon SNS', 'Publish test events and inspect topic subscriptions and fanout.'],
+        dynamodb: ['Amazon DynamoDB', 'Write and query the derived order timeline table.'],
+        s3: ['Amazon S3', 'Inspect invoice objects, upload probes, and generate presigned URLs.'],
+        ses: ['Amazon SES', 'Send test email and inspect messages captured by the local emulator.']
+    };
+
+    const state = {
+        currentView: 'overview',
+        overview: null,
+        activity: [],
+        activitySignature: '',
+        sqs: null,
+        sns: null,
+        dynamodb: null,
+        s3: null,
+        ses: null,
+        journey: null,
+        busy: new Set()
+    };
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#39;');
+    }
+
+    function pretty(value) {
+        if (value === undefined) return '';
+        try {
+            return JSON.stringify(value, null, 2);
+        } catch {
+            return String(value);
+        }
+    }
+
+    function fmtTime(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleTimeString([], { hour12: false });
+    }
+
+    function fmtDateTime(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleString([], { hour12: false });
+    }
+
+    function money(cents) {
+        const number = Number(cents);
+        if (!Number.isFinite(number)) return '—';
+        return '$' + (number / 100).toFixed(2);
+    }
+
+    function statusClass(status) {
+        const value = String(status || '').toLowerCase();
+        if (['ok', 'confirmed', 'created', 'active', 'published', 'true'].includes(value)) return 'ok';
+        if (['error', 'failed', 'cancelled', 'false'].includes(value)) return 'error';
+        if (['info', 'placed', 'probe', 'updating', 'pending', 'fallback'].includes(value)) return 'info';
+        if (['warn', 'warning'].includes(value)) return 'warn';
+        return 'neutral';
+    }
+
+    async function api(path, options = {}) {
+        const init = {
+            method: options.method || 'GET',
+            headers: { Accept: 'application/json' }
+        };
+        if (options.body !== undefined) {
+            init.headers['Content-Type'] = 'application/json';
+            init.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+        }
+        let response;
+        try {
+            response = await fetch(path, init);
+        } catch (networkError) {
+            throw new Error('Network error: ' + networkError.message);
+        }
+        const contentType = response.headers.get('content-type') || '';
+        let payload = null;
+        if (response.status !== 204) {
+            const text = await response.text();
+            if (text) {
+                if (contentType.includes('json')) {
+                    try { payload = JSON.parse(text); } catch { payload = text; }
+                } else {
+                    payload = text;
+                }
+            }
+        }
+        if (!response.ok) {
+            const detail = payload && typeof payload === 'object'
+                ? (payload.detail || payload.message || payload.title)
+                : payload;
+            const error = new Error(detail || ('HTTP ' + response.status));
+            error.status = response.status;
+            error.payload = payload;
+            throw error;
+        }
+        return payload;
+    }
+
+    function toast(message, tone = 'ok') {
+        const stack = $('#toast-stack');
+        const node = document.createElement('div');
+        node.className = 'toast ' + tone;
+        node.textContent = message;
+        stack.appendChild(node);
+        setTimeout(() => node.remove(), 4200);
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function setBusy(button, busy) {
+        if (!button) return;
+        button.disabled = busy;
+    }
+
+    async function withButton(button, action) {
+        if (button && button.dataset.busy === '1') return;
+        if (button) {
+            button.dataset.busy = '1';
+            button.disabled = true;
+            const original = button.textContent;
+            button.dataset.label = original;
+            button.textContent = 'Working…';
+        }
+        try {
+            await action();
+        } catch (error) {
+            toast(error.message || 'Action failed', 'error');
+            console.error(error);
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.dataset.busy = '';
+                if (button.dataset.label) {
+                    button.textContent = button.dataset.label;
+                    delete button.dataset.label;
+                }
+            }
+        }
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Navigation                                                            */
+    /* --------------------------------------------------------------------- */
+
+    function switchView(view) {
+        if (!viewMeta[view]) view = 'overview';
+        state.currentView = view;
+        $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.view === view));
+        $$('.view').forEach(section => section.classList.toggle('active', section.id === 'view-' + view));
+        $('#view-title').textContent = viewMeta[view][0];
+        $('#view-subtitle').textContent = viewMeta[view][1];
+        if (view === 'overview') loadOverview();
+        if (view === 'sqs') loadSqs();
+        if (view === 'sns') loadSns();
+        if (view === 'dynamodb') loadDynamodb();
+        if (view === 's3') loadS3();
+        if (view === 'ses') loadSes();
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Overview                                                              */
+    /* --------------------------------------------------------------------- */
+
+    async function loadOverview() {
+        try {
+            const overview = await api('/dev/dashboard/overview');
+            state.overview = overview;
+            renderOverview();
+        } catch (error) {
+            $('#services-summary').textContent = 'Overview unavailable: ' + error.message;
+            console.error(error);
+        }
+    }
+
+    function renderOverview() {
+        const overview = state.overview;
+        if (!overview) return;
+        const counts = overview.counts || {};
+
+        $('#side-env').textContent = (overview.activeProfiles || ['default']).join(', ') + ' profile';
+        $('#side-endpoint').textContent = overview.awsEndpoint
+            ? overview.region + ' · ' + overview.awsEndpoint
+            : overview.region + ' · AWS default chain';
+        $('#side-status-dot').className = 'dot ' + (overview.messagingEnabled ? 'ok' : 'warn');
+
+        const flociUrl = overview.links && overview.links.flociConsole
+            ? overview.links.flociConsole : 'http://localhost:4566/_floci/ui';
+        $('#floci-link').href = flociUrl;
+        $('#quick-floci-link').href = flociUrl;
+        if (overview.links) {
+            $('#swagger-link').href = overview.links.swaggerUi || '/swagger-ui.html';
+            $('#openapi-link').href = overview.links.openApi || '/v3/api-docs';
+            $('#health-link').href = overview.links.health || '/actuator/health';
+        }
+
+        $('#overview-stats').innerHTML = [
+            stat('Orders', counts.orders ?? 0, 'MySQL source of truth'),
+            stat('Pending outbox', counts.outboxPending ?? 0, (counts.outboxPublished ?? 0) + ' already published', 'blue'),
+            stat('Worker receipts', counts.workerReceipts ?? 0, (counts.probeReceipts ?? 0) + ' probe receipts', 'green'),
+            stat('Timeline events', counts.timelineReceipts ?? 0, 'Projected into DynamoDB', 'purple'),
+            stat('Invoices', counts.invoices ?? 0, (counts.emailReceipts ?? 0) + ' emails sent')
+        ].join('');
+
+        $('#services-summary').textContent = 'Region ' + overview.region
+            + ' · account ' + overview.accountId
+            + (overview.messagingEnabled ? ' · messaging ON' : ' · messaging OFF');
+
+        const serviceCards = (overview.services || []).map(service => `
+            <article class="service-card" data-service="${escapeHtml(service.id)}">
+                <div class="service-top">
+                    <span class="service-icon">${escapeHtml(service.name.replace('Amazon ', ''))}</span>
+                    <span class="badge">${escapeHtml(service.phase)}</span>
+                </div>
+                <h3>${escapeHtml(service.name)}</h3>
+                <p>${escapeHtml(service.description)}</p>
+                <div class="service-resource">${escapeHtml(service.resource)}</div>
+                <button class="btn small" data-action="open-service" data-service-view="${escapeHtml(service.id)}">Inspect &amp; test →</button>
+            </article>
+        `).join('');
+        $('#service-cards').innerHTML = serviceCards || '<div class="empty-state">No services configured.</div>';
+
+        const orders = overview.recentOrders || [];
+        $('#recent-orders').innerHTML = orders.length === 0
+            ? '<div class="empty-state">No orders yet. Run the order journey to create one.</div>'
+            : `<table class="data">
+                <thead><tr><th>Order</th><th>Customer</th><th>Qty</th><th>Total</th><th>Status</th><th>Created</th><th></th></tr></thead>
+                <tbody>${orders.map(order => `
+                    <tr>
+                        <td class="mono">${escapeHtml(order.id)}</td>
+                        <td>${escapeHtml(order.customerId)}</td>
+                        <td>${escapeHtml(order.quantity)}</td>
+                        <td>${escapeHtml(money(Number(order.unitPriceCents) * Number(order.quantity)))}</td>
+                        <td><span class="status-chip ${statusClass(order.status)}">${escapeHtml(order.status)}</span></td>
+                        <td>${escapeHtml(fmtTime(order.createdAt))}</td>
+                        <td>
+                            <button class="btn small ghost" data-action="order-timeline" data-order-id="${escapeHtml(order.id)}">Timeline</button>
+                            <button class="btn small ghost" data-action="order-invoice" data-order-id="${escapeHtml(order.id)}">Invoice</button>
+                        </td>
+                    </tr>`).join('')}
+                </tbody></table>`;
+    }
+
+    function stat(label, value, hint, tone = '') {
+        return `<div class="stat ${tone}">
+            <div class="stat-label">${escapeHtml(label)}</div>
+            <div class="stat-value">${escapeHtml(value)}</div>
+            <div class="stat-hint">${escapeHtml(hint || '')}</div>
+        </div>`;
+    }
+
+    async function redisProbe(button) {
+        const result = $('#quick-result');
+        await withButton(button, async () => {
+            try {
+                const response = await api('/dev/probes/redis', { method: 'POST' });
+                result.className = 'result-box ok';
+                result.innerHTML = `<strong>Redis probe OK</strong> · TTL ${escapeHtml(response.ttlSeconds)}s
+                    <pre>${escapeHtml(pretty(response))}</pre>`;
+                loadActivity();
+            } catch (error) {
+                result.className = 'result-box error';
+                result.innerHTML = `<strong>Redis probe failed</strong> · ${escapeHtml(error.message)}`;
+            }
+        });
+    }
+
+    async function orderTimeline(orderId) {
+        const input = $('#dynamo-query-order');
+        input.value = orderId;
+        switchView('dynamodb');
+        await runDynamoTimelineQuery(orderId);
+    }
+
+    async function orderInvoice(orderId) {
+        const input = $('#s3-invoice-order');
+        input.value = orderId;
+        switchView('s3');
+        await createInvoice(orderId, $('#s3-invoice-result'));
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Activity feed                                                         */
+    /* --------------------------------------------------------------------- */
+
+    async function loadActivity() {
+        try {
+            const entries = await api('/dev/dashboard/activity?limit=80');
+            const signature = JSON.stringify(entries.map(entry => entry.id));
+            if (signature === state.activitySignature) return;
+            state.activitySignature = signature;
+            state.activity = entries;
+            renderActivity();
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    function renderActivity() {
+        const feed = $('#activity-feed');
+        if (!state.activity.length) {
+            feed.innerHTML = '<div class="empty-activity">Waiting for activity…<br><small>Run a probe or the order journey.</small></div>';
+            return;
+        }
+        feed.innerHTML = state.activity.map(entry => {
+            const tone = entry.status === 'fallback' ? 'fallback' : entry.status;
+            return `<div class="activity-item ${escapeHtml(tone)}" data-activity-id="${escapeHtml(entry.id)}">
+                <div class="activity-top">
+                    <strong><span class="svc-tag" data-svc="${escapeHtml(entry.service)}">${escapeHtml(entry.service)}</span>${escapeHtml(entry.action)}</strong>
+                    <time>${escapeHtml(fmtTime(entry.timestamp))}</time>
+                </div>
+                <div class="activity-message">${escapeHtml(entry.message)}</div>
+                <div class="activity-details"><pre>${escapeHtml(pretty(entry.details || {}))}</pre></div>
+            </div>`;
+        }).join('');
+    }
+
+    async function clearActivity(button) {
+        await withButton(button, async () => {
+            await api('/dev/dashboard/activity', { method: 'DELETE' });
+            state.activity = [];
+            state.activitySignature = '';
+            renderActivity();
+            toast('Activity feed cleared');
+        });
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* SQS                                                                   */
+    /* --------------------------------------------------------------------- */
+
+    async function loadSqs() {
+        try {
+            const overview = await api('/dev/dashboard/sqs');
+            state.sqs = overview;
+            renderSqs();
+        } catch (error) {
+            $('#sqs-queues').innerHTML = `<div class="empty-state">SQS unavailable: ${escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    function renderSqs() {
+        const queues = (state.sqs && state.sqs.queues) || [];
+        $('#sqs-queues').innerHTML = queues.map(queue => {
+            const isDlq = /dlq/i.test(queue.name) || /dead/i.test(queue.role || '');
+            return `<div class="queue-card">
+                <div class="queue-top">
+                    <strong>${escapeHtml(queue.name)}</strong>
+                    <span class="status-chip ${isDlq ? 'warn' : 'info'}">${escapeHtml(isDlq ? 'DLQ' : 'Queue')}</span>
+                </div>
+                <div class="small muted">${escapeHtml(queue.role)}</div>
+                <div class="queue-stats">
+                    <div><b>${escapeHtml(queue.visibleMessages)}</b>visible</div>
+                    <div><b>${escapeHtml(queue.inFlightMessages)}</b>in flight</div>
+                    <div><b>${escapeHtml(queue.delayedMessages)}</b>delayed</div>
+                    <div><b>${escapeHtml(queue.visibilityTimeoutSeconds)}s</b>timeout</div>
+                </div>
+                <div class="queue-meta">
+                    <span class="mono">${escapeHtml(queue.url)}</span>
+                    ${queue.deadLetterTarget ? `<span>Redrive target: <code>${escapeHtml(queue.deadLetterTarget)}</code> · max receives <code>${escapeHtml(queue.maxReceiveCount)}</code></span>` : ''}
+                    ${queue.redrivePolicy ? `<details class="raw-details"><summary>Redrive policy JSON</summary><pre>${escapeHtml(pretty(safeJson(queue.redrivePolicy)))}</pre></details>` : ''}
+                    ${queue.policy ? `<details class="raw-details"><summary>Access policy JSON</summary><pre>${escapeHtml(pretty(safeJson(queue.policy)))}</pre></details>` : ''}
+                </div>
+            </div>`;
+        }).join('') || '<div class="empty-state">No queues reported by the emulator.</div>';
+    }
+
+    function safeJson(text) {
+        try { return JSON.parse(text); } catch { return text; }
+    }
+
+    function renderTrace(target, data, ok = true) {
+        const node = typeof target === 'string' ? $(target) : target;
+        node.className = 'result-box ' + (ok ? 'ok' : 'error');
+        node.innerHTML = `<pre>${escapeHtml(pretty(data))}</pre>`;
+    }
+
+    async function sqsProbe(fail, button) {
+        const box = $('#sqs-probe');
+        const chip = $('#sqs-probe-state');
+        const trace = $('#sqs-trace');
+        await withButton(button, async () => {
+            box.className = 'probe-box muted';
+            box.textContent = fail
+                ? 'Sending a probe marked to fail so the worker retries it toward the DLQ…'
+                : 'Sending probe to order-work and waiting for the worker receipt…';
+            chip.className = 'status-chip neutral';
+            chip.textContent = 'Sending';
+            try {
+                const sent = await api('/dev/probes/sqs' + (fail ? '?fail=true' : ''), {
+                    method: 'POST',
+                    body: { fail }
+                });
+                renderTrace(trace, sent, true);
+                if (fail) {
+                    chip.className = 'status-chip warn';
+                    chip.textContent = 'Retrying to DLQ';
+                    box.className = 'probe-box';
+                    box.innerHTML = `<strong>Failing probe sent</strong> · correlation <code>${escapeHtml(sent.correlationId)}</code>
+                        <div class="small muted" style="margin-top:6px">The order worker rejects this message. After ${escapeHtml(state.overview?.services?.find(s => s.id === 'sqs')?.settings?.get?.('max receive count') || '3')} receives, SQS moves it to <code>order-work-dlq</code>. Poll the order worker a few times or wait for retry, then use <em>Redrive DLQ → source</em>.</div>`;
+                    loadSqs();
+                    loadActivity();
+                    return;
+                }
+                let status = await api('/dev/probes/sqs/' + encodeURIComponent(sent.correlationId));
+                for (let attempt = 0; attempt < 8 && !status.received; attempt++) {
+                    await sleep(700);
+                    await api('/dev/dashboard/workers/order', { method: 'POST' }).catch(() => null);
+                    status = await api('/dev/probes/sqs/' + encodeURIComponent(sent.correlationId));
+                }
+                chip.className = 'status-chip ' + (status.received ? 'ok' : 'warn');
+                chip.textContent = status.received ? 'Receipt recorded' : 'Still pending';
+                box.className = 'probe-box ' + (status.received ? 'ok' : '');
+                box.innerHTML = `<strong>${status.received ? 'Probe processed by the order worker' : 'Probe sent; receipt not observed yet'}</strong>
+                    <div class="small muted" style="margin-top:4px">correlation <code>${escapeHtml(status.correlationId)}</code>${status.received ? ' · receipt ' + escapeHtml(status.messageType) + ' at ' + escapeHtml(fmtDateTime(status.processedAt)) : ''}</div>`;
+                $('#sqs-trace').className = 'result-box ok';
+                renderTrace('#sqs-trace', status, true);
+                loadSqs();
+                loadActivity();
+            } catch (error) {
+                chip.className = 'status-chip error';
+                chip.textContent = 'Failed';
+                box.className = 'probe-box error';
+                box.textContent = error.message;
+                renderTrace(trace, error.payload || { error: error.message }, false);
+            }
+        });
+    }
+
+    async function sqsRedrive(button) {
+        const trace = $('#sqs-trace');
+        await withButton(button, async () => {
+            try {
+                const response = await api('/dev/probes/sqs/redrive', { method: 'POST' });
+                renderTrace(trace, response, true);
+                toast('DLQ redrive started: ' + response.taskHandle);
+                loadSqs();
+                loadActivity();
+            } catch (error) {
+                renderTrace(trace, error.payload || { error: error.message }, false);
+                throw error;
+            }
+        });
+    }
+
+    async function runWorker(path, label, traceSelector, button) {
+        const trace = $(traceSelector);
+        await withButton(button, async () => {
+            try {
+                const response = await api(path, { method: 'POST' });
+                renderTrace(trace, response, response.ok !== false);
+                toast(label + ' finished');
+                if (state.currentView === 'sqs') loadSqs();
+                if (state.currentView === 'sns') loadSns();
+                loadActivity();
+            } catch (error) {
+                renderTrace(trace, error.payload || { error: error.message }, false);
+                throw error;
+            }
+        });
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* SNS                                                                   */
+    /* --------------------------------------------------------------------- */
+
+    async function loadSns() {
+        try {
+            const overview = await api('/dev/dashboard/sns');
+            state.sns = overview;
+            renderSns();
+        } catch (error) {
+            $('#sns-details').innerHTML = `<div class="empty-state">SNS unavailable: ${escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    function renderSns() {
+        const sns = state.sns;
+        if (!sns) return;
+        const rows = (sns.subscriptions || []).map(sub => `
+            <div class="sub-row">
+                <div>
+                    <span class="status-chip ${sub.pendingConfirmation ? 'warn' : 'ok'}">${sub.pendingConfirmation ? 'Pending' : 'Subscribed'}</span>
+                    <code>${escapeHtml(sub.protocol)}</code> → <span class="mono">${escapeHtml(sub.endpoint)}</span>
+                </div>
+                <div class="small muted">Raw delivery: <strong>${escapeHtml(sub.rawMessageDelivery)}</strong></div>
+            </div>`).join('');
+        $('#sns-details').innerHTML = `
+            <div class="chip-list">
+                <span class="chip">Topic: ${escapeHtml(sns.topicName)}</span>
+                <span class="chip">Subscriptions: ${escapeHtml((sns.subscriptions || []).length)}</span>
+            </div>
+            <div class="mono muted" style="margin-bottom:10px">${escapeHtml(sns.topicArn)}</div>
+            ${rows || '<div class="empty-state">No subscriptions reported yet. Provisioning runs at startup in the local profile.</div>'}`;
+    }
+
+    async function snsProbe(button) {
+        const box = $('#sns-probe');
+        const chip = $('#sns-probe-state');
+        await withButton(button, async () => {
+            box.className = 'probe-box muted';
+            box.textContent = 'Publishing probe event to order-events…';
+            chip.className = 'status-chip neutral';
+            chip.textContent = 'Publishing';
+            try {
+                const sent = await api('/dev/probes/sns', { method: 'POST', body: {} });
+                renderTrace('#sns-trace', sent, true);
+                let status = sent;
+                for (let attempt = 0; attempt < 6 && !(status.timelineProjected && status.emailSent); attempt++) {
+                    await sleep(700);
+                    await api('/dev/dashboard/workers/timeline', { method: 'POST' }).catch(() => null);
+                    await api('/dev/dashboard/workers/notification', { method: 'POST' }).catch(() => null);
+                    status = await api('/dev/probes/sns/' + encodeURIComponent(sent.eventId));
+                }
+                const complete = status.timelineProjected && status.emailSent;
+                chip.className = 'status-chip ' + (complete ? 'ok' : status.timelineProjected || status.emailSent ? 'warn' : 'error');
+                chip.textContent = complete ? 'Fanout complete' : 'Partial fanout';
+                box.className = 'probe-box ' + (complete ? 'ok' : '');
+                box.innerHTML = `<strong>Event <code>${escapeHtml(status.eventId)}</code></strong>
+                    <div class="small muted" style="margin-top:6px">orderId <code>${escapeHtml(status.orderId || '—')}</code></div>
+                    <div class="chip-list" style="margin-top:8px">
+                        <span class="chip">Published: ${status.published ? 'yes' : 'no'}</span>
+                        <span class="chip">Timeline projected: ${status.timelineProjected ? 'yes' : 'no'}</span>
+                        <span class="chip">Email sent: ${status.emailSent ? 'yes' : 'no'}</span>
+                    </div>`;
+                renderTrace('#sns-trace', status, complete);
+                loadSns();
+                loadActivity();
+            } catch (error) {
+                chip.className = 'status-chip error';
+                chip.textContent = 'Failed';
+                box.className = 'probe-box error';
+                box.textContent = error.message;
+                renderTrace('#sns-trace', error.payload || { error: error.message }, false);
+            }
+        });
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* DynamoDB                                                              */
+    /* --------------------------------------------------------------------- */
+
+    async function loadDynamodb() {
+        try {
+            const overview = await api('/dev/dashboard/dynamodb');
+            state.dynamodb = overview;
+            renderDynamodb();
+        } catch (error) {
+            $('#dynamodb-recent').innerHTML = `<div class="empty-state">DynamoDB unavailable: ${escapeHtml(error.message)}</div>`;
+            $('#dynamodb-stats').innerHTML = '';
+        }
+    }
+
+    function renderDynamodb() {
+        const data = state.dynamodb;
+        if (!data) return;
+        $('#dynamodb-stats').innerHTML = [
+            stat('Table', data.tableName, 'partition key orderId · sort key eventKey', 'blue'),
+            stat('Status', data.tableStatus, 'DescribeTable'),
+            stat('Item count', data.itemCount ?? '—', 'emulator reported'),
+            stat('Recent items', (data.recentItems || []).length, 'latest scan')
+        ].join('');
+
+        const items = data.recentItems || [];
+        $('#dynamodb-recent').innerHTML = items.length === 0
+            ? '<div class="empty-state">No timeline events stored yet.</div>'
+            : `<table class="data">
+                <thead><tr><th>Order</th><th>Type</th><th>Status</th><th>Event key</th><th>Occurred</th><th></th></tr></thead>
+                <tbody>${items.map(item => `
+                    <tr>
+                        <td class="mono">${escapeHtml(item.orderId)}</td>
+                        <td>${escapeHtml(item.eventType)}</td>
+                        <td><span class="status-chip ${statusClass(item.status)}">${escapeHtml(item.status)}</span></td>
+                        <td class="mono">${escapeHtml(item.eventKey)}</td>
+                        <td>${escapeHtml(fmtDateTime(item.occurredAt))}</td>
+                        <td><button class="btn small ghost" data-action="dynamo-use-order" data-order-id="${escapeHtml(item.orderId)}">Query</button></td>
+                    </tr>`).join('')}
+                </tbody></table>`;
+    }
+
+    async function runDynamoProbe(event) {
+        event.preventDefault();
+        const input = $('#dynamo-probe-order');
+        const result = $('#dynamo-probe-result');
+        const orderId = input.value.trim();
+        result.className = 'result-box';
+        result.textContent = 'Writing probe item…';
+        try {
+            const response = await api('/dev/dashboard/dynamodb/probe', {
+                method: 'POST',
+                body: orderId ? { orderId } : {}
+            });
+            result.className = 'result-box ok';
+            result.innerHTML = `<strong>${escapeHtml(response.message)}</strong><pre>${escapeHtml(pretty(response))}</pre>`;
+            loadDynamodb();
+            loadActivity();
+        } catch (error) {
+            result.className = 'result-box error';
+            result.textContent = error.message;
+        }
+    }
+
+    async function runDynamoTimelineQuery(orderId) {
+        const input = $('#dynamo-query-order');
+        const result = $('#dynamo-query-result');
+        const id = (orderId || input.value || '').trim();
+        if (!id) {
+            result.className = 'result-box error';
+            result.textContent = 'Enter an order ID first.';
+            return;
+        }
+        input.value = id;
+        result.className = 'result-box';
+        result.textContent = 'Querying timeline items…';
+        try {
+            const entries = await api('/dev/dashboard/dynamodb/timeline?orderId=' + encodeURIComponent(id));
+            result.className = 'result-box ' + (entries.length ? 'ok' : '');
+            result.innerHTML = entries.length
+                ? `<strong>${entries.length} timeline item(s)</strong> for <code>${escapeHtml(id)}</code>
+                    <div class="timeline-list" style="margin-top:8px">${entries.map(item => `
+                        <div class="timeline-item">
+                            <strong>${escapeHtml(item.eventType)} · ${escapeHtml(item.status)}</strong>
+                            <small>${escapeHtml(item.eventKey)} · ${escapeHtml(fmtDateTime(item.occurredAt))}</small>
+                        </div>`).join('')}</div>`
+                : `<span class="muted">No timeline items found for <code>${escapeHtml(id)}</code>.</span>`;
+        } catch (error) {
+            result.className = 'result-box error';
+            result.textContent = error.message;
+        }
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* S3                                                                    */
+    /* --------------------------------------------------------------------- */
+
+    async function loadS3() {
+        try {
+            const overview = await api('/dev/dashboard/s3');
+            state.s3 = overview;
+            renderS3();
+        } catch (error) {
+            $('#s3-objects').innerHTML = `<div class="empty-state">S3 unavailable: ${escapeHtml(error.message)}</div>`;
+            $('#s3-stats').innerHTML = '';
+        }
+    }
+
+    function renderS3() {
+        const data = state.s3;
+        if (!data) return;
+        $('#s3-stats').innerHTML = [
+            stat('Bucket', data.bucket, 'private document bucket', 'green'),
+            stat('Objects', data.objectCount, 'listed in bucket'),
+            stat('Presign TTL', data.presignTtlSeconds + 's', 'short-lived download URLs'),
+            stat('Prefix', 'probes/ + invoices/', 'invoice JSON and probes')
+        ].join('');
+        const objects = data.objects || [];
+        $('#s3-objects').innerHTML = objects.length === 0
+            ? '<div class="empty-state">Bucket is empty. Upload a probe or create an invoice.</div>'
+            : `<table class="data">
+                <thead><tr><th>Object key</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+                <tbody>${objects.map(object => `
+                    <tr>
+                        <td class="mono">${escapeHtml(object.key)}</td>
+                        <td>${escapeHtml(object.sizeBytes)} B</td>
+                        <td>${escapeHtml(fmtDateTime(object.lastModified))}</td>
+                        <td><a class="btn small ghost" href="${escapeHtml(object.presignedUrl)}" target="_blank" rel="noopener">Presigned download ↗</a></td>
+                    </tr>`).join('')}
+                </tbody></table>`;
+    }
+
+    async function runS3Probe(button) {
+        const result = $('#s3-probe-result');
+        await withButton(button, async () => {
+            result.className = 'result-box';
+            result.textContent = 'Uploading probe object…';
+            try {
+                const response = await api('/dev/dashboard/s3/probe', { method: 'POST' });
+                result.className = 'result-box ok';
+                const data = response.data || {};
+                result.innerHTML = `<strong>${escapeHtml(response.message)}</strong>
+                    <div class="small muted" style="margin-top:4px">bucket <code>${escapeHtml(data.bucket)}</code> · key <code>${escapeHtml(data.objectKey)}</code></div>
+                    <div style="margin-top:8px"><a class="btn small primary" href="${escapeHtml(data.presignedUrl)}" target="_blank" rel="noopener">Open presigned URL ↗</a></div>
+                    <pre>${escapeHtml(pretty(response))}</pre>`;
+                toast('S3 probe uploaded');
+                loadS3();
+                loadActivity();
+            } catch (error) {
+                result.className = 'result-box error';
+                result.textContent = error.message;
+            }
+        });
+    }
+
+    async function createInvoice(orderId, resultNode) {
+        resultNode.className = 'result-box';
+        resultNode.textContent = 'Storing invoice JSON in S3 and presigning…';
+        try {
+            const response = await api('/dev/dashboard/s3/invoice', {
+                method: 'POST',
+                body: { orderId }
+            });
+            const data = response.data || {};
+            const url = data.invoiceUrl && (data.invoiceUrl.presignedUrl || data.invoiceUrl.url);
+            resultNode.className = 'result-box ok';
+            resultNode.innerHTML = `<strong>${escapeHtml(response.message)}</strong>
+                <div class="small muted" style="margin-top:4px">order <code>${escapeHtml(orderId)}</code> · key <code>${escapeHtml(data.invoice?.objectKey || '—')}</code></div>
+                ${url ? `<div style="margin-top:8px"><a class="btn small primary" href="${escapeHtml(url)}" target="_blank" rel="noopener">Open presigned invoice ↗</a></div>` : ''}
+                <pre>${escapeHtml(pretty(response))}</pre>`;
+            toast('Invoice created for ' + orderId);
+            loadS3();
+            loadActivity();
+        } catch (error) {
+            resultNode.className = 'result-box error';
+            resultNode.textContent = error.message;
+        }
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* SES                                                                   */
+    /* --------------------------------------------------------------------- */
+
+    async function loadSes() {
+        try {
+            const overview = await api('/dev/dashboard/ses');
+            state.ses = overview;
+            renderSes();
+        } catch (error) {
+            $('#ses-captures').innerHTML = `<div class="empty-state">SES unavailable: ${escapeHtml(error.message)}</div>`;
+            $('#ses-stats').innerHTML = '';
+        }
+    }
+
+    function renderSes() {
+        const data = state.ses;
+        if (!data) return;
+        const captures = data.capturedEmails || [];
+        $('#ses-stats').innerHTML = [
+            stat('From identity', data.fromAddress, 'verified source address', 'purple'),
+            stat('Default recipient', data.toAddress, 'used when no recipient given'),
+            stat('Verified identities', (data.verifiedIdentities || []).length, 'ListIdentities'),
+            stat('Captured emails', captures.length, '/_aws/ses inbox')
+        ].join('');
+
+        $('#ses-identities').innerHTML = (data.verifiedIdentities || [])
+            .map(identity => `<span class="chip">${escapeHtml(identity)}</span>`).join('')
+            || '<span class="muted small">No verified identities reported.</span>';
+
+        $('#ses-captures').innerHTML = captures.length === 0
+            ? '<div class="empty-state">No captured emails yet. Send a test email or run the order journey.</div>'
+            : captures.map(email => `
+                <article class="email-card">
+                    <div class="email-head">
+                        <strong>${escapeHtml(email.subject || '(no subject)')}</strong>
+                        <span class="small muted">${escapeHtml(fmtDateTime(email.timestamp))}</span>
+                    </div>
+                    <p>From <code>${escapeHtml(email.source)}</code> to <code>${escapeHtml((email.destinations || []).join(', ') || '—')}</code></p>
+                    <div class="email-body">${escapeHtml(email.textBody || email.htmlBody || '(empty body)')}</div>
+                </article>`).join('');
+    }
+
+    async function sendSesProbe(event) {
+        event.preventDefault();
+        const button = event.submitter || $('#ses-probe-form button[type="submit"]');
+        const result = $('#ses-probe-result');
+        await withButton(button, async () => {
+            const payload = {
+                toAddress: $('#ses-to').value.trim() || null,
+                subject: $('#ses-subject').value.trim() || null,
+                message: $('#ses-message').value.trim() || null
+            };
+            result.className = 'result-box';
+            result.textContent = 'Submitting email to SES…';
+            try {
+                const response = await api('/dev/dashboard/ses/probe', { method: 'POST', body: payload });
+                const data = response.data || {};
+                result.className = 'result-box ok';
+                result.innerHTML = `<strong>${escapeHtml(response.message)}</strong>
+                    <div class="small muted" style="margin-top:4px">messageId <code>${escapeHtml(data.messageId)}</code> → ${escapeHtml(data.to)}</div>
+                    <pre>${escapeHtml(pretty(response))}</pre>`;
+                toast('SES test email sent');
+                loadSes();
+                loadActivity();
+            } catch (error) {
+                result.className = 'result-box error';
+                result.textContent = error.message;
+            }
+        });
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Journey                                                               */
+    /* --------------------------------------------------------------------- */
+
+    async function runJourney(event) {
+        event.preventDefault();
+        const button = $('#journey-submit');
+        const payload = {
+            customerId: $('#journey-customer').value.trim(),
+            productName: $('#journey-product').value.trim(),
+            priceCents: Number($('#journey-price').value),
+            quantity: Number($('#journey-quantity').value)
+        };
+        $('#journey-running').classList.remove('hidden');
+        $('#journey-content').classList.add('hidden');
+        await withButton(button, async () => {
+            try {
+                const result = await api('/dev/dashboard/journey', { method: 'POST', body: payload });
+                state.journey = result;
+                renderJourney(result);
+                toast(result.ok ? 'Order journey completed across all AWS services' : 'Journey finished with pending steps',
+                    result.ok ? 'ok' : 'error');
+                loadOverview();
+                loadActivity();
+            } catch (error) {
+                toast('Journey failed: ' + error.message, 'error');
+                const content = $('#journey-content');
+                content.classList.remove('hidden');
+                $('#journey-summary').innerHTML = `<div class="stat error" style="grid-column:span 4">
+                    <div class="stat-label">Journey error</div>
+                    <div class="stat-value" style="font-size:15px">${escapeHtml(error.message)}</div>
+                    <div class="stat-hint">Check that MySQL, Redis, and Floci are running and messaging is enabled.</div>
+                </div>`;
+                $('#journey-steps').innerHTML = '';
+                $('#journey-timeline').innerHTML = '';
+                $('#journey-artifacts').innerHTML = '';
+                $('#journey-raw').textContent = pretty(error.payload || { error: error.message });
+            } finally {
+                $('#journey-running').classList.add('hidden');
+            }
+        });
+    }
+
+    function renderJourney(result) {
+        const content = $('#journey-content');
+        content.classList.remove('hidden');
+        const okSteps = (result.steps || []).filter(step => step.status === 'ok').length;
+        $('#journey-summary').innerHTML = [
+            `<div class="stat ${result.ok ? 'ok' : 'error'}">
+                <div class="stat-label">Journey</div>
+                <div class="stat-value">${result.ok ? 'Complete' : 'Pending'}</div>
+                <div class="stat-hint">${escapeHtml(okSteps)} / ${escapeHtml((result.steps || []).length)} steps ok</div>
+            </div>`,
+            stat('Order', result.order?.id || '—', result.order ? result.order.status + ' · qty ' + result.order.quantity : 'not created', 'blue'),
+            stat('Duration', result.durationMs + ' ms', 'end-to-end orchestration'),
+            stat('Artifacts', (result.timeline || []).length + ' events', (result.emails || []).length + ' email(s) · invoice in S3', 'purple')
+        ].join('');
+
+        $('#journey-steps').innerHTML = (result.steps || []).map((step, index) => `
+            <div class="step-card ${escapeHtml(step.status)}">
+                <div class="step-head">
+                    <strong>${index + 1}. ${escapeHtml(step.label)}</strong>
+                    <span class="status-chip ${statusClass(step.status)}">${escapeHtml(step.status)}</span>
+                </div>
+                <div class="step-detail">${escapeHtml(step.detail)}</div>
+                <div class="step-meta">
+                    <span class="badge">${escapeHtml(step.durationMs ?? 0)} ms</span>
+                </div>
+                ${step.data ? `<details class="raw-details"><summary>Step payload</summary><pre>${escapeHtml(pretty(step.data))}</pre></details>` : ''}
+            </div>`).join('');
+
+        const timeline = result.timeline || [];
+        $('#journey-timeline').innerHTML = timeline.length
+            ? timeline.map(entry => `<div class="timeline-item">
+                    <strong>${escapeHtml(entry.eventType)} · ${escapeHtml(entry.status)}</strong>
+                    <small>${escapeHtml(entry.eventKey)} · ${escapeHtml(fmtDateTime(entry.occurredAt))}</small>
+                </div>`).join('')
+            : '<div class="empty-state">No timeline entries were projected.</div>';
+
+        const invoice = result.invoice;
+        const invoiceUrl = result.invoiceUrl;
+        const emails = result.emails || [];
+        $('#journey-artifacts').innerHTML = `
+            <div class="artifact-block">
+                <h4>S3 invoice</h4>
+                <p>Bucket <code>${escapeHtml(invoice?.bucket || '—')}</code></p>
+                <p>Object key <code>${escapeHtml(invoice?.objectKey || '—')}</code></p>
+                ${invoiceUrl?.presignedUrl ? `<div style="margin-top:8px"><a class="btn small primary" href="${escapeHtml(invoiceUrl.presignedUrl)}" target="_blank" rel="noopener">Open presigned invoice ↗</a></div>` : ''}
+            </div>
+            <div class="artifact-block">
+                <h4>Captured email(s)</h4>
+                ${emails.length ? emails.map(email => `
+                    <p><strong>${escapeHtml(email.subject || '(no subject)')}</strong></p>
+                    <p>${escapeHtml((email.destinations || []).join(', '))} · ${escapeHtml(fmtDateTime(email.timestamp))}</p>
+                    <div class="email-body">${escapeHtml(email.textBody || '')}</div>
+                `).join('') : '<p class="muted">No email captured for this order.</p>'}
+            </div>`;
+
+        $('#journey-raw').textContent = pretty(result);
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Wiring                                                                */
+    /* --------------------------------------------------------------------- */
+
+    document.addEventListener('click', event => {
+        const target = event.target.closest('button, a');
+        if (!target) return;
+
+        if (target.matches('.nav-item')) {
+            switchView(target.dataset.view);
+            return;
+        }
+
+        const activityItem = target.closest('.activity-item');
+        if (activityItem) {
+            activityItem.classList.toggle('open');
+            return;
+        }
+
+        if (target.id === 'refresh-btn') {
+            loadOverview();
+            loadActivity();
+            const view = state.currentView;
+            if (view === 'sqs') loadSqs();
+            if (view === 'sns') loadSns();
+            if (view === 'dynamodb') loadDynamodb();
+            if (view === 's3') loadS3();
+            if (view === 'ses') loadSes();
+            return;
+        }
+
+        if (target.id === 'top-journey-btn') {
+            switchView('journey');
+            return;
+        }
+
+        if (target.id === 'activity-clear') {
+            clearActivity(target);
+            return;
+        }
+
+        if (target.id === 'journey-clear') {
+            $('#journey-content').classList.add('hidden');
+            state.journey = null;
+            return;
+        }
+
+        const action = target.dataset.action;
+        if (!action) return;
+
+        switch (action) {
+            case 'open-service':
+                switchView(target.dataset.serviceView);
+                break;
+            case 'refresh-overview':
+                loadOverview();
+                break;
+            case 'redis-probe':
+                redisProbe(target);
+                break;
+            case 'order-timeline':
+                switchView('dynamodb').then(() => orderTimeline(target.dataset.orderId));
+                break;
+            case 'order-invoice':
+                switchView('s3').then(() => orderInvoice(target.dataset.orderId));
+                break;
+            case 'sqs-probe':
+                sqsProbe(false, target);
+                break;
+            case 'sqs-fail-probe':
+                sqsProbe(true, target);
+                break;
+            case 'sqs-redrive':
+                sqsRedrive(target);
+                break;
+            case 'poll-order':
+                runWorker('/dev/dashboard/workers/order', 'Order worker poll', '#sqs-trace', target);
+                break;
+            case 'publish-outbox':
+                runWorker('/dev/dashboard/workers/outbox', 'Outbox publish', '#sqs-trace', target);
+                break;
+            case 'refresh-sqs':
+                loadSqs();
+                break;
+            case 'sns-probe':
+                snsProbe(target);
+                break;
+            case 'poll-timeline':
+                runWorker('/dev/dashboard/workers/timeline', 'Timeline worker poll', '#sns-trace', target);
+                break;
+            case 'poll-notification':
+                runWorker('/dev/dashboard/workers/notification', 'Notification worker poll', '#sns-trace', target);
+                break;
+            case 'refresh-sns':
+                loadSns();
+                break;
+            case 'refresh-dynamo':
+                loadDynamodb();
+                break;
+            case 'dynamo-use-order':
+                runDynamoTimelineQuery(target.dataset.orderId);
+                break;
+            case 's3-probe':
+                runS3Probe(target);
+                break;
+            case 'refresh-s3':
+                loadS3();
+                break;
+            case 'refresh-ses':
+                loadSes();
+                break;
+            default:
+                break;
+        }
+    });
+
+    $('#dynamo-probe-form').addEventListener('submit', runDynamoProbe);
+    $('#dynamo-query-form').addEventListener('submit', event => {
+        event.preventDefault();
+        runDynamoTimelineQuery();
+    });
+    $('#s3-invoice-form').addEventListener('submit', event => {
+        event.preventDefault();
+        const input = $('#s3-invoice-order');
+        const orderId = input.value.trim();
+        if (!orderId) {
+            toast('Enter an order ID first', 'error');
+            return;
+        }
+        createInvoice(orderId, $('#s3-invoice-result'));
+    });
+    $('#ses-probe-form').addEventListener('submit', sendSesProbe);
+    $('#journey-form').addEventListener('submit', runJourney);
+
+    async function boot() {
+        await Promise.allSettled([loadOverview(), loadActivity()]);
+        setInterval(() => {
+            if (!document.hidden) {
+                loadActivity();
+                if (state.currentView === 'overview') loadOverview();
+            }
+        }, 3500);
+    }
+
+    boot();
+})();

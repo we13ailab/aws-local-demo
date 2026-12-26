@@ -42,6 +42,14 @@ public class OutboxEventEntity {
         return event;
     }
 
+    public void markPublished(Instant publishedAt) {
+        this.publishedAt = publishedAt;
+    }
+
+    public String getId() {
+        return id;
+    }
+
     public String getPayload() {
         return payload;
     }

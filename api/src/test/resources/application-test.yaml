@@ -12,6 +12,10 @@ spring:
   flyway:
     enabled: true
 app:
+  messaging:
+    enabled: false
+    scheduling-enabled: false
+    provision-resources: false
   redis:
     enabled: false
     product-ttl: 30s

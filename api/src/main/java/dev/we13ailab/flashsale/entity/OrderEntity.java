@@ -61,8 +61,14 @@ public class OrderEntity {
         return order;
     }
 
+    public void confirm() {
+        if (status == OrderStatus.PLACED) {
+            status = OrderStatus.CONFIRMED;
+        }
+    }
+
     public void cancel() {
-        if (status != OrderStatus.PLACED) {
+        if (status == OrderStatus.CANCELLED) {
             throw new ApiException(HttpStatus.CONFLICT, "Order can no longer be cancelled");
         }
         status = OrderStatus.CANCELLED;
@@ -70,6 +76,10 @@ public class OrderEntity {
 
     public String getId() {
         return id;
+    }
+
+    public String getCustomerId() {
+        return customerId;
     }
 
     public long getProductId() {
@@ -82,6 +92,10 @@ public class OrderEntity {
 
     public OrderStatus getStatus() {
         return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 
     public Order toModel() {

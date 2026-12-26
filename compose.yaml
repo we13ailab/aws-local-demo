@@ -52,6 +52,9 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       AWS_ENDPOINT_URL: http://floci:4566
+      AWS_PUBLIC_ENDPOINT_URL: http://localhost:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

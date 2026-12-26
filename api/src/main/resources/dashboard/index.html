@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FlashSale Cloud Lab · Local AWS Dashboard</title>
+    <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">FS</div>
+            <div>
+                <strong>FlashSale Cloud Lab</strong>
+                <span>Local AWS Demo</span>
+            </div>
+        </div>
+        <nav id="nav" aria-label="Dashboard sections">
+            <button class="nav-item active" data-view="overview"><span class="nav-ico">◈</span>Overview</button>
+            <button class="nav-item" data-view="journey"><span class="nav-ico">▶</span>Order Journey</button>
+            <div class="nav-label">AWS Services</div>
+            <button class="nav-item" data-view="sqs"><span class="nav-ico sqs">SQS</span>Amazon SQS</button>
+            <button class="nav-item" data-view="sns"><span class="nav-ico sns">SNS</span>Amazon SNS</button>
+            <button class="nav-item" data-view="dynamodb"><span class="nav-ico ddb">DDB</span>DynamoDB</button>
+            <button class="nav-item" data-view="s3"><span class="nav-ico s3">S3</span>Amazon S3</button>
+            <button class="nav-item" data-view="ses"><span class="nav-ico ses">SES</span>Amazon SES</button>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="env-box">
+                <div class="env-row"><span class="dot ok" id="side-status-dot"></span><span id="side-env">local profile</span></div>
+                <div class="env-meta" id="side-endpoint">loading endpoint…</div>
+            </div>
+            <a id="swagger-link" href="/swagger-ui.html" target="_blank" rel="noopener">Swagger UI ↗</a>
+            <a id="openapi-link" href="/v3/api-docs" target="_blank" rel="noopener">OpenAPI JSON ↗</a>
+            <a id="floci-link" href="http://localhost:4566/_floci/ui" target="_blank" rel="noopener">Floci console ↗</a>
+            <a id="health-link" href="/actuator/health" target="_blank" rel="noopener">Health ↗</a>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div>
+                <div class="eyebrow">Interactive lab · local AWS emulator</div>
+                <h1 id="view-title">Overview</h1>
+                <p id="view-subtitle">Live resources, order workflow, and behind-the-scenes activity.</p>
+            </div>
+            <div class="top-actions">
+                <span class="live-pill"><span class="pulse"></span>Live</span>
+                <button id="refresh-btn" class="btn ghost">Refresh</button>
+                <button id="top-journey-btn" class="btn primary">Run order journey</button>
+            </div>
+        </header>
+
+        <div class="workspace">
+            <div class="views">
+                <section id="view-overview" class="view active">
+                    <div class="stats-grid" id="overview-stats"></div>
+
+                    <div class="panel pipeline-panel">
+                        <div class="panel-head">
+                            <div>
+                                <h2>Order event pipeline</h2>
+                                <p>What happens from HTTP checkout to timeline, email, and invoice.</p>
+                            </div>
+                            <span class="badge">MySQL is source of truth</span>
+                        </div>
+                        <div class="pipeline">
+                            <div class="pipe-node"><span class="pipe-tag">API</span><strong>POST /api/orders</strong><small>Idempotent order + outbox row in one MySQL transaction</small></div>
+                            <div class="pipe-arrow">→</div>
+                            <div class="pipe-node"><span class="pipe-tag">MySQL</span><strong>outbox_events</strong><small>Pending rows polled by OutboxPublisher</small></div>
+                            <div class="pipe-arrow">→</div>
+                            <div class="pipe-node accent"><span class="pipe-tag">SQS</span><strong>order-work</strong><small>Order worker confirms + writes receipt and status outbox</small></div>
+                            <div class="pipe-arrow">→</div>
+                            <div class="pipe-node accent"><span class="pipe-tag">SNS</span><strong>order-events</strong><small>Raw fanout to two independent queues</small></div>
+                            <div class="pipe-split">
+                                <div class="pipe-node"><span class="pipe-tag">DDB</span><strong>order-timeline</strong><small>Timeline projection queue → DynamoDB</small></div>
+                                <div class="pipe-node"><span class="pipe-tag">SES</span><strong>Email receipt</strong><small>Notification queue → SES captured inbox</small></div>
+                                <div class="pipe-node"><span class="pipe-tag">S3</span><strong>Invoice JSON</strong><small>Stored in bucket + presigned download</small></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-head">
+                        <div><h2>AWS services</h2><p>Inspect live resources and run a probe against each emulator.</p></div>
+                        <span class="muted" id="services-summary"></span>
+                    </div>
+                    <div class="service-grid" id="service-cards"></div>
+
+                    <div class="two-col">
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div><h2>Recent orders</h2><p>Latest MySQL orders, ready for timeline or invoice tests.</p></div>
+                                <button class="btn small ghost" data-action="refresh-overview">Reload</button>
+                            </div>
+                            <div id="recent-orders" class="table-wrap"></div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div><h2>Quick probes</h2><p>Exercise supporting Redis and local diagnostics.</p></div>
+                            </div>
+                            <div class="quick-actions">
+                                <button class="btn" data-action="redis-probe">Test Redis probe</button>
+                                <a class="btn ghost" href="/swagger-ui.html" target="_blank" rel="noopener">Open Swagger UI</a>
+                                <a class="btn ghost" id="quick-floci-link" href="http://localhost:4566/_floci/ui" target="_blank" rel="noopener">Open Floci UI</a>
+                            </div>
+                            <div id="quick-result" class="result-box muted">Run a probe to see the response and trace here.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="view-journey" class="view">
+                    <div class="panel journey-form-panel">
+                        <div class="panel-head">
+                            <div>
+                                <h2>Run a full order journey</h2>
+                                <p>Creates a product and stock, places an order, drives the outbox and workers, then checks DynamoDB, SES, and S3.</p>
+                            </div>
+                            <span class="badge">All 5 AWS services</span>
+                        </div>
+                        <form id="journey-form" class="form-grid">
+                            <label>Customer ID
+                                <input id="journey-customer" type="text" value="demo-customer" maxlength="80" required>
+                            </label>
+                            <label>Product name
+                                <input id="journey-product" type="text" value="Aurora Wireless Headphones" maxlength="200" required>
+                            </label>
+                            <label>Price (cents)
+                                <input id="journey-price" type="number" value="2499" min="1" max="10000000" required>
+                            </label>
+                            <label>Quantity
+                                <input id="journey-quantity" type="number" value="2" min="1" max="50" required>
+                            </label>
+                            <div class="form-actions">
+                                <button type="submit" class="btn primary" id="journey-submit">Run order journey</button>
+                                <button type="button" class="btn ghost" id="journey-clear">Clear result</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div id="journey-running" class="panel hidden">
+                        <div class="loader-row"><span class="spinner"></span><div><strong>Driving the local pipeline…</strong><p class="muted">Publishing outbox rows, polling SQS workers, and checking DynamoDB, SES, and S3.</p></div></div>
+                    </div>
+
+                    <div id="journey-content" class="hidden">
+                        <div class="journey-summary" id="journey-summary"></div>
+                        <div class="two-col journey-cols">
+                            <div class="panel">
+                                <div class="panel-head"><div><h2>Behind-the-scenes steps</h2><p>Each step shows status, timing, and raw details.</p></div></div>
+                                <div id="journey-steps" class="steps-list"></div>
+                            </div>
+                            <div class="stack">
+                                <div class="panel">
+                                    <div class="panel-head"><div><h2>DynamoDB timeline</h2><p>Query result for this order.</p></div></div>
+                                    <div id="journey-timeline" class="timeline-list"></div>
+                                </div>
+                                <div class="panel">
+                                    <div class="panel-head"><div><h2>Invoice &amp; captured email</h2><p>S3 object and SES emulator capture.</p></div></div>
+                                    <div id="journey-artifacts"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <details class="panel raw-panel">
+                            <summary>Raw journey response JSON</summary>
+                            <pre id="journey-raw" class="json"></pre>
+                        </details>
+                    </div>
+                </section>
+
+                <section id="view-sqs" class="view">
+                    <div class="action-bar">
+                        <button class="btn primary" data-action="sqs-probe">Send normal probe</button>
+                        <button class="btn warning" data-action="sqs-fail-probe">Send failing probe</button>
+                        <button class="btn" data-action="sqs-redrive">Redrive DLQ → source</button>
+                        <button class="btn" data-action="poll-order">Poll order worker</button>
+                        <button class="btn" data-action="publish-outbox">Publish outbox now</button>
+                        <button class="btn ghost" data-action="refresh-sqs">Refresh queues</button>
+                    </div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Live SQS probe</h2><p>Send a tagged message, then follow its receipt in MySQL.</p></div><span id="sqs-probe-state" class="status-chip neutral">Idle</span></div>
+                            <div id="sqs-probe" class="probe-box muted">No probe sent yet. The worker records a receipt keyed by correlation ID.</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Behind the scenes</h2><p>What the probe and worker are doing.</p></div></div>
+                            <ol class="flow-list">
+                                <li><span>1</span><div><strong>SendMessage</strong><small>Direct probe goes to <code>order-work</code> queue.</small></div></li>
+                                <li><span>2</span><div><strong>OrderWorkConsumer</strong><small>Receives the message and runs the transactional worker path.</small></div></li>
+                                <li><span>3</span><div><strong>worker_receipts (MySQL)</strong><small>A unique receipt makes duplicate delivery harmless.</small></div></li>
+                                <li><span>4</span><div><strong>Failure path</strong><small>Failing probes become visible again; after max receives SQS moves them to DLQ.</small></div></li>
+                                <li><span>5</span><div><strong>Redrive</strong><small>StartMessageMoveTask returns DLQ messages to the source queue.</small></div></li>
+                            </ol>
+                        </div>
+                    </div>
+                    <div class="panel trace-panel">
+                        <div class="panel-head"><div><h2>Queues &amp; DLQs</h2><p>Live attributes from the emulator: depth, visibility, redrive policy, and access policy.</p></div></div>
+                        <div id="sqs-queues" class="queue-grid"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Last action trace</h2><p>API response from the latest SQS action.</p></div></div>
+                        <div id="sqs-trace" class="trace-empty muted">No action yet.</div>
+                    </div>
+                </section>
+
+                <section id="view-sns" class="view">
+                    <div class="action-bar">
+                        <button class="btn primary" data-action="sns-probe">Publish SNS test event</button>
+                        <button class="btn" data-action="poll-timeline">Poll timeline worker</button>
+                        <button class="btn" data-action="poll-notification">Poll notification worker</button>
+                        <button class="btn ghost" data-action="refresh-sns">Refresh subscriptions</button>
+                    </div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Live SNS probe</h2><p>Publishes a tagged status event to the order-events topic.</p></div><span id="sns-probe-state" class="status-chip neutral">Idle</span></div>
+                            <div id="sns-probe" class="probe-box muted">Publish a probe to watch fanout reach the timeline and notification consumers.</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Fanout architecture</h2><p>Each subscribed queue can retry and dead-letter independently.</p></div></div>
+                            <ol class="flow-list">
+                                <li><span>1</span><div><strong>Publish to <code>order-events</code></strong><small>Status events carry eventId, orderId, status, and occurredAtMillis.</small></div></li>
+                                <li><span>2</span><div><strong>timeline-work queue</strong><small>Raw delivery to the timeline consumer; writes DynamoDB + MySQL receipt.</small></div></li>
+                                <li><span>3</span><div><strong>notification-work queue</strong><small>Raw delivery to the notification consumer; sends SES email + MySQL receipt.</small></div></li>
+                                <li><span>4</span><div><strong>Idempotency</strong><small>Duplicate SNS events are ignored by receipt keys.</small></div></li>
+                            </ol>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Topic &amp; subscriptions</h2><p>Provisioned topic ARN and queue subscriptions.</p></div></div>
+                        <div id="sns-details"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Last action trace</h2><p>API response from the latest SNS or worker action.</p></div></div>
+                        <div id="sns-trace" class="trace-empty muted">No action yet.</div>
+                    </div>
+                </section>
+
+                <section id="view-dynamodb" class="view">
+                    <div class="stats-grid compact" id="dynamodb-stats"></div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Write a test timeline item</h2><p>Directly exercises PutItem on the order-timeline table.</p></div></div>
+                            <form id="dynamo-probe-form" class="inline-form">
+                                <input id="dynamo-probe-order" type="text" placeholder="Optional orderId (defaults to a probe id)" maxlength="64">
+                                <button class="btn primary" type="submit">Put test item</button>
+                            </form>
+                            <div id="dynamo-probe-result" class="result-box muted">No test item written yet.</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Query timeline by order ID</h2><p>Runs a DynamoDB Query sorted by eventKey.</p></div></div>
+                            <form id="dynamo-query-form" class="inline-form">
+                                <input id="dynamo-query-order" type="text" placeholder="Order ID" required>
+                                <button class="btn primary" type="submit">Query timeline</button>
+                            </form>
+                            <div id="dynamo-query-result" class="result-box muted">Enter an order ID from the overview or a journey result.</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Recent timeline items</h2><p>Latest projected events scanned from DynamoDB.</p></div><button class="btn small ghost" data-action="refresh-dynamo">Refresh</button></div>
+                        <div id="dynamodb-recent" class="table-wrap"></div>
+                    </div>
+                </section>
+
+                <section id="view-s3" class="view">
+                    <div class="stats-grid compact" id="s3-stats"></div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Upload probe object</h2><p>Stores a small JSON object under probes/ and returns a presigned URL.</p></div></div>
+                            <button class="btn primary" data-action="s3-probe">Upload S3 probe object</button>
+                            <div id="s3-probe-result" class="result-box muted">No probe uploaded yet.</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Create invoice for an order</h2><p>Calls the same InvoiceService as POST /api/orders/{id}/invoice.</p></div></div>
+                            <form id="s3-invoice-form" class="inline-form">
+                                <input id="s3-invoice-order" type="text" placeholder="Order ID" required>
+                                <button class="btn primary" type="submit">Create invoice &amp; presign</button>
+                            </form>
+                            <div id="s3-invoice-result" class="result-box muted">No invoice requested yet.</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Bucket objects</h2><p>Objects in the private bucket with short-lived presigned links.</p></div><button class="btn small ghost" data-action="refresh-s3">Refresh</button></div>
+                        <div id="s3-objects" class="table-wrap"></div>
+                    </div>
+                </section>
+
+                <section id="view-ses" class="view">
+                    <div class="stats-grid compact" id="ses-stats"></div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Send a test email</h2><p>Submits through SES to the local verified identity.</p></div></div>
+                            <form id="ses-probe-form" class="stack-form">
+                                <label>Recipient <input id="ses-to" type="email" placeholder="buyer@example.com" maxlength="254"></label>
+                                <label>Subject <input id="ses-subject" type="text" value="Flashsale local SES probe" maxlength="200"></label>
+                                <label>Message <textarea id="ses-message" rows="3" maxlength="5000">Hello from the local AWS demo dashboard.</textarea></label>
+                                <button class="btn primary" type="submit">Send test email</button>
+                            </form>
+                            <div id="ses-probe-result" class="result-box muted">No test email sent yet.</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Verified identities</h2><p>Identities provisioned in the local SES emulator.</p></div></div>
+                            <div id="ses-identities" class="chip-list"></div>
+                            <div class="info-note">Floci captures outgoing messages under <code>/_aws/ses</code>. Nothing leaves your machine.</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Captured inbox</h2><p>Emails recorded by the local emulator, newest first.</p></div><button class="btn small ghost" data-action="refresh-ses">Refresh</button></div>
+                        <div id="ses-captures" class="email-list"></div>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="activity-rail">
+                <div class="activity-head">
+                    <div>
+                        <h2>Behind the scenes</h2>
+                        <p>Live events from AWS calls, workers, outbox, and probes.</p>
+                    </div>
+                    <button id="activity-clear" class="icon-btn" title="Clear activity" aria-label="Clear activity">⌫</button>
+                </div>
+                <div id="activity-feed" class="activity-feed">
+                    <div class="empty-activity">Waiting for activity…<br><small>Run a probe or the order journey.</small></div>
+                </div>
+            </aside>
+        </div>
+    </main>
+</div>
+<div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+<script src="/dashboard/app.js"></script>
+</body>
+</html>

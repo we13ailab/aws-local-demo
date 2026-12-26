@@ -1,6 +1,6 @@
 # Flash-sale platform: implementation plan
 
-Phases 0–2 now have application code. AWS CLI commands below exercise Floci directly once it is running. API calls for later phases, especially `/dev` probes, are still planned and are not yet implemented; the local Redis probe is implemented.
+Phases 0–4 have application code and passing tests. AWS CLI commands below exercise Floci directly once it is running; `/dev/probes/**` and `/dev/dashboard/**` APIs plus the `/dashboard` UI are implemented and mapped only in the `local` profile. Phases 5–9 remain planned.
 
 ## Use case
 
@@ -27,8 +27,8 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 | 0 | Java 21, Spring Boot 4.x, Swagger, Compose, health | implemented; API, error-contract, async/virtual-thread, and OpenAPI tests pass |
 | 1 | Product, inventory, order, MySQL migrations, Spring Data JPA | implemented; stock, idempotency, and MySQL concurrency tests pass |
 | 2 | Redis cache, reservation leases, rate limits, Resilience4j | implemented; hit, miss, TTL, throttling, and circuit-breaker tests pass |
-| 3 | SQS, outbox, worker, DLQ | retry and idempotency |
-| 4 | SNS, DynamoDB, S3, SES | status fanout, timeline, invoice, email |
+| 3 | SQS, outbox, worker, DLQ | implemented; outbox publish, worker idempotency, probe, DLQ redrive, and Floci integration tests pass |
+| 4 | SNS, DynamoDB, S3, SES | implemented; SNS fanout, DynamoDB timeline, S3 invoice presign, SES email, and Floci integration tests pass |
 | 5 | Floci RDS, Secrets Manager, SSM, KMS, IAM/STS | same workflow on RDS; secure settings |
 | 6 | EventBridge, CloudWatch, Cognito, optional API Gateway | scheduled, observable, authenticated flow |
 | 7 | ECR, real Floci EKS, Helm | deployed API and workers |
@@ -43,9 +43,11 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 
 Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps. The mandatory coding and architecture rules for all contributors and agents are in [technical requirements](tech-requirements.md).
 
-The implemented API walkthroughs are [Phase 0–1](phase-01.md) and [Phase 2](phase-02.md).
+The implemented API walkthroughs are [Phase 0–1](phase-01.md), [Phase 2](phase-02.md), the [service guides](services/), and the [local dashboard guide](services/floci-dashboard.md). The interactive `/dashboard` and the `postman/` collection exercise the full Phase 3–4 order journey locally.
 
 ## End-to-end journey to implement
+
+The journey is implemented for local Floci and covered by Floci integration tests; later phases extend it to Floci RDS and Helm on Floci EKS.
 
 1. Create a product and add 10 units.
 2. Place an order with an idempotency key; repeat the request and receive the same order.

@@ -6,7 +6,11 @@ Start with the [phase plan](docs/README.md) and the mandatory [technical require
 
 ## Current implementation
 
-Phases 0–2 provide a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service and uses an idempotency key. Order events are written to an outbox table for the messaging phase. The application enables virtual threads and uses `@Async` for non-critical post-commit audit logging. Redis provides product caching, reservation leases, and order rate limiting behind Resilience4j circuit breakers; MySQL remains authoritative. AWS integrations are not wired to the application yet.
+Phases 0–4 are implemented. The application provides a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service, uses an idempotency key, and writes an `order.placed` outbox row in the same MySQL transaction. The application enables virtual threads and uses `@Async` only for non-critical post-commit audit logging. Redis provides product caching, reservation leases, and order rate limiting behind Resilience4j circuit breakers; MySQL remains authoritative.
+
+Phase 3 adds outbox publishing to SQS `order-work`, an order worker that confirms `PLACED` orders with pessimistic locking and idempotent worker receipts, a dead-letter queue, probes, and DLQ redrive. Phase 4 adds SNS `order.status.changed` fanout to independent timeline and notification queues, a DynamoDB order timeline projection, SES status emails, and S3 invoice JSON with short-lived presigned URLs. AWS SDK v2 calls are wrapped in Resilience4j circuit breakers with safe fallbacks. Local AWS resources are provisioned at startup in the `local` profile.
+
+An interactive local dashboard is served at `http://localhost:8080/dashboard`. It shows MySQL counts, live SQS queues, SNS subscriptions, DynamoDB timeline items, S3 objects, captured SES emails, a behind-the-scenes activity feed, manual worker triggers, service probes, and a one-click order journey across all five AWS services. A Postman collection and environment are in [`postman/`](postman/).
 
 Run with Docker Compose:
 
@@ -17,13 +21,13 @@ curl http://localhost:8080/v3/api-docs
 bash scripts/smoke-api.sh
 ```
 
-Swagger UI: `http://localhost:8080/swagger-ui.html`. Floci dashboard: `http://localhost:4566/_floci/ui` (starts on demand and needs Docker socket access). The dashboard is intended for local inspection; CLI and HTTP checks remain reproducible.
+Swagger UI: `http://localhost:8080/swagger-ui.html`. Local dashboard: `http://localhost:8080/dashboard`. Floci dashboard: `http://localhost:4566/_floci/ui` (starts on demand and needs Docker socket access). The dashboards are intended for local inspection; CLI and HTTP checks remain reproducible.
 
 ## Profiles and safety defaults
 
-- `local` supplies demo database defaults, enables Swagger/OpenAPI, and exposes `health,info,metrics,prometheus`.
-- `dev` and `qa` inherit required `JDBC_URL`, `DB_USER`, and `DB_PASSWORD` environment variables, enable Swagger/OpenAPI, and expose only `health,info`.
-- `prod` also requires explicit database credentials, disables Swagger/OpenAPI and Prometheus metrics, and exposes only the health endpoint.
+- `local` supplies demo database defaults, enables Swagger/OpenAPI, exposes `health,info,metrics,prometheus`, maps `/dev/**` diagnostics and the `/dashboard` UI, defaults to Floci at `http://localhost:4566`, and provisions local AWS resources on startup.
+- `dev` and `qa` inherit required `JDBC_URL`, `DB_USER`, and `DB_PASSWORD` environment variables, use the AWS SDK default credential/endpoint chain, enable Swagger/OpenAPI, and expose only `health,info`.
+- `prod` also requires explicit database credentials, uses the AWS SDK default credential/endpoint chain, disables Swagger/OpenAPI and Prometheus metrics, exposes only the health endpoint, and does not map `/dev/**` or `/dashboard`.
 
 No database credentials are baked into the shared configuration outside the `local` profile. Local demo credentials in `compose.yaml` are for development only.
 
@@ -35,4 +39,4 @@ Run tests locally with Java 21 and the Maven wrapper:
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
 ```
 
-The test suite includes H2-backed API/error-contract tests, Redis integration tests, and MySQL 8.4 Testcontainers concurrency tests for idempotency, oversell prevention, concurrent cancellation, and Redis resilience. Container tests require a running Docker daemon and are skipped automatically when Docker is unavailable.
+The test suite includes H2-backed API/error-contract and OpenAPI/Postman contract tests, Redis integration tests, MySQL 8.4 Testcontainers concurrency tests for idempotency, oversell prevention, concurrent cancellation, and Redis resilience, and Floci Testcontainers tests for SQS outbox/worker/DLQ/redrive, SNS fanout, DynamoDB timeline, S3 invoices, SES email, and the local dashboard journey. Container tests require a running Docker daemon and are skipped automatically when Docker is unavailable.

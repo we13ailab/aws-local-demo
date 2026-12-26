@@ -10,6 +10,11 @@ spring:
 app:
   aws:
     endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+    public-endpoint: ${AWS_PUBLIC_ENDPOINT_URL:http://localhost:4566}
+    access-key: ${AWS_ACCESS_KEY_ID:test}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:test}
+  messaging:
+    provision-resources: ${MESSAGING_PROVISION_RESOURCES:true}
 management:
   endpoints:
     web:

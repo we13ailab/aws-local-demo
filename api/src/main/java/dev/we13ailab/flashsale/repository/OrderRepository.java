@@ -18,6 +18,8 @@ public interface OrderRepository extends JpaRepository<OrderEntity, String> {
 
     List<OrderEntity> findByProductId(long productId);
 
+    List<OrderEntity> findTop10ByOrderByCreatedAtDesc();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from OrderEntity o where o.id = :id")
     Optional<OrderEntity> findForUpdate(@Param("id") String id);

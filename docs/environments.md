@@ -18,14 +18,17 @@ The local EKS exercise will create all three namespaces and install three releas
 | `SPRING_PROFILES_ACTIVE` | `local` | `dev`, `qa`, or `prod` |
 | `AWS_REGION` | `us-east-1` | deployment region |
 | `AWS_ENDPOINT_URL` | `http://floci:4566` inside Compose | unset |
+| `AWS_PUBLIC_ENDPOINT_URL` | `http://localhost:4566` in Compose/local | unset; uses real S3 endpoint |
+| `AWS_ACCOUNT_ID` | `000000000000` | derived from the AWS account/STS |
 | JDBC URL | Docker MySQL or Floci RDS proxy | RDS endpoint and TLS |
 | Redis host | Docker service | managed Redis endpoint |
 | Redis settings | `local` defaults, optional env overrides | `REDIS_HOST`, `REDIS_PORT`, TTL and rate-limit env vars |
 | Queue, topic, table, bucket names | local names | names scoped by account/environment |
-| Credentials | dummy local keys | EKS workload identity |
+| Messaging settings | local defaults (`MESSAGING_PROVISION_RESOURCES=true`) | `MESSAGING_ENABLED`, queue/topic/table/bucket env vars; provision offline |
+| AWS credentials | dummy local keys in Compose | EKS workload identity |
 | Secrets | local demo values in Floci | Secrets Manager |
 
-`application.yaml` contains shared settings and requires `JDBC_URL`, `DB_USER`, and `DB_PASSWORD` from the environment in AWS profiles. `application-local.yaml`, `application-dev.yaml`, `application-qa.yaml`, and `application-prod.yaml` contain only non-secret differences. `local` provides demo database fallback values, enables Swagger/OpenAPI, and exposes Actuator `health,info,metrics,prometheus`; `dev`/`qa` enable Swagger/OpenAPI and expose `health,info`; `prod` disables Swagger/OpenAPI and exposes only `health`. Helm sets the active profile and resource identifiers. The AWS SDK should use its default credential chain in AWS and an endpoint override only for `local`.
+`application.yaml` contains shared settings and requires `JDBC_URL`, `DB_USER`, and `DB_PASSWORD` from the environment in AWS profiles. `application-local.yaml`, `application-dev.yaml`, `application-qa.yaml`, and `application-prod.yaml` contain only non-secret differences. `local` provides demo database fallback values, enables Swagger/OpenAPI, exposes Actuator `health,info,metrics,prometheus`, maps `/dev/**` diagnostics and `/dashboard`, defaults the AWS endpoint and demo credentials to Floci, enables startup resource provisioning, and schedules outbox/worker polling. `dev`/`qa` use the AWS SDK default credential/endpoint chain, enable Swagger/OpenAPI, and expose only `health,info`; `prod` disables Swagger/OpenAPI and Prometheus metrics, exposes only `health`, and does not map `/dev/**` or `/dashboard`. Helm sets the active profile and resource identifiers. The AWS SDK should use its default credential chain in AWS and an endpoint override only for `local`.
 
 ## Planned checks
 

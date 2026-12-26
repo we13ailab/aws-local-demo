@@ -17,5 +17,6 @@
     <java.version>21</java.version>
     <springdoc.version>3.1.0</springdoc.version>
     <resilience4j.version>2.4.0</resilience4j.version>
+    <aws-sdk.version>2.43.1</aws-sdk.version>
   </properties>
 </project>
