@@ -1,0 +1,58 @@
+name: aws-local-demo
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: flashsale
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+      MYSQL_ROOT_PASSWORD: local-root-password
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uapp -papp"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7.4
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  floci:
+    image: floci/floci:latest
+    ports:
+      - "127.0.0.1:4566:4566"
+      - "127.0.0.1:7001-7099:7001-7099"
+    environment:
+      FLOCI_HOSTNAME: floci
+      FLOCI_SERVICES_DOCKER_NETWORK: aws-local-demo_default
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci-data:/app/data
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      JDBC_URL: jdbc:mysql://mysql:3306/flashsale
+      DB_USER: app
+      DB_PASSWORD: app
+      AWS_ENDPOINT_URL: http://floci:4566
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      floci:
+        condition: service_started
+volumes:
+  mysql-data:
+  floci-data:
