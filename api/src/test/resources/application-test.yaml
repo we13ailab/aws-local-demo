@@ -5,3 +5,15 @@ spring:
     password: ""
   flyway:
     enabled: true
+management:
+  opentelemetry:
+    enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

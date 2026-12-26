@@ -1,10 +1,10 @@
-package dev.we13ailab.flashsale.order;
+package dev.we13ailab.flashsale.controller;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
-import dev.we13ailab.flashsale.web.ApiException;
+import dev.we13ailab.flashsale.dto.CreateOrderRequest;
+import dev.we13ailab.flashsale.exception.ApiException;
+import dev.we13ailab.flashsale.model.Order;
+import dev.we13ailab.flashsale.service.OrderService;
 import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +27,7 @@ public class OrderController {
 
     @PostMapping
     public ResponseEntity<Order> create(@RequestHeader("Idempotency-Key") String key,
-                                        @Valid @RequestBody CreateOrder request) {
+                                        @Valid @RequestBody CreateOrderRequest request) {
         if (key.isBlank() || key.length() > 100)
             throw new ApiException(HttpStatus.BAD_REQUEST, "Idempotency-Key must contain 1 to 100 characters");
         OrderService.CreateResult result = orders.create(request.customerId(), request.productId(),
@@ -46,6 +46,4 @@ public class OrderController {
         return orders.cancel(id);
     }
 
-    public record CreateOrder(@NotBlank @Size(max = 80) String customerId,
-                              @Min(1) long productId, @Min(1) int quantity) {}
 }

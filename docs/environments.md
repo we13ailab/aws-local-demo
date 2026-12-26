@@ -24,7 +24,7 @@ The local EKS exercise will create all three namespaces and install three releas
 | Credentials | dummy local keys | EKS workload identity |
 | Secrets | local demo values in Floci | Secrets Manager |
 
-`application.yaml` contains shared settings. `application-local.yaml`, `application-dev.yaml`, `application-qa.yaml`, and `application-prod.yaml` contain only non-secret differences. Helm sets the active profile and resource identifiers. The AWS SDK should use its default credential chain in AWS and an endpoint override only for `local`.
+`application.yaml` contains shared settings and requires `JDBC_URL`, `DB_USER`, and `DB_PASSWORD` from the environment in AWS profiles. `application-local.yaml`, `application-dev.yaml`, `application-qa.yaml`, and `application-prod.yaml` contain only non-secret differences. `local` provides demo database fallback values, enables Swagger/OpenAPI, and exposes Actuator `health,info,metrics,prometheus`; `dev`/`qa` enable Swagger/OpenAPI and expose `health,info`; `prod` disables Swagger/OpenAPI and exposes only `health`. Helm sets the active profile and resource identifiers. The AWS SDK should use its default credential chain in AWS and an endpoint override only for `local`.
 
 ## Planned checks
 

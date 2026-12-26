@@ -1,6 +1,6 @@
 # Amazon RDS for MySQL
 
-**Phase 5.** Provision Floci RDS MySQL and switch the same Spring JDBC configuration used by Phase 1. MySQL stays the only order database. Run Flyway against RDS and rerun catalog, order, and stock tests.
+**Phase 5.** Provision Floci RDS MySQL and switch the same Spring Data JPA datasource configuration used by Phase 1. MySQL stays the only order database. Run Flyway against RDS and rerun catalog, order, and stock tests.
 
 **Isolated Floci check:**
 

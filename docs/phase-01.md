@@ -1,6 +1,8 @@
 # Phase 0–1: run and verify
 
-The first implementation contains a Java 21 / Spring Boot 4.2 API, Flyway schema, Swagger UI, Docker Compose with MySQL, Redis, and Floci, and product, inventory, and order endpoints. Redis and AWS resources are present for later phases; the API currently persists through MySQL only.
+The Phase 0–1 implementation contains a Java 21 / Spring Boot 4.1.1 API, Flyway schema, Swagger UI, Docker Compose with MySQL, Redis, and Floci, and product, inventory, and order endpoints. Redis and AWS integrations are planned for later phases; MySQL remains authoritative.
+
+Swagger/OpenAPI and Actuator metrics/Prometheus are enabled for the `local` profile. Swagger/OpenAPI remains available in `dev` and `qa`; `prod` disables it and exposes only the health endpoint. Only `local` supplies fallback database credentials; the other profiles require `JDBC_URL`, `DB_USER`, and `DB_PASSWORD`.
 
 ## Start
 
@@ -49,7 +51,7 @@ The repeated request returns the same order ID and does not reserve stock twice.
 docker compose exec mysql mysql -u app -papp -D flashsale -e 'SELECT id, status FROM orders;'
 docker compose exec mysql mysql -u app -papp -D flashsale -e 'SELECT event_type, published_at FROM outbox_events;'
 bash scripts/smoke-api.sh
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -pl api -am verify
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
 ```
 
-The outbox rows remain unpublished until the SQS worker phase. The automated tests use H2 in MySQL compatibility mode; run the Compose checks to validate real MySQL behavior.
+`./mvnw -pl api -am verify` runs H2 API tests and MySQL Testcontainers concurrency tests; the latter require Docker and are skipped automatically if it is unavailable. The outbox rows remain unpublished until the SQS worker phase. The automated tests use H2 in MySQL compatibility mode; run the Compose checks to validate real MySQL behavior.

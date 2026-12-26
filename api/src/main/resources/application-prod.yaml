@@ -1,2 +1,7 @@
 app:
   environment: prod
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

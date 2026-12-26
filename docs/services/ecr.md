@@ -16,4 +16,4 @@ docker push "$REPO_URI:dev"
 aws --endpoint-url "$FLOCI_URL" ecr describe-images --repository-name flashsale/api
 ```
 
-`api/Dockerfile` will be created in Phase 7. Floci's default registry URI uses a `*.localhost` hostname; some Docker setups require Floci's documented path URI option. [Floci ECR](https://github.com/floci-io/floci/blob/main/docs/services/ecr.md)
+`api/Dockerfile` exists and builds the runnable API image as a non-root user. Phase 7 adds CI image publishing and EKS deployment. Floci's default registry URI uses a `*.localhost` hostname; some Docker setups require Floci's documented path URI option. [Floci ECR](https://github.com/floci-io/floci/blob/main/docs/services/ecr.md)

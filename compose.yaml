@@ -2,6 +2,7 @@ name: aws-local-demo
 services:
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: flashsale
       MYSQL_USER: app
@@ -17,6 +18,7 @@ services:
       retries: 20
   redis:
     image: redis:7.4
+    restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -25,6 +27,7 @@ services:
       retries: 10
   floci:
     image: floci/floci:latest
+    restart: unless-stopped
     ports:
       - "127.0.0.1:4566:4566"
       - "127.0.0.1:7001-7099:7001-7099"
@@ -40,6 +43,7 @@ services:
     build:
       context: .
       dockerfile: api/Dockerfile
+    restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: local
       JDBC_URL: jdbc:mysql://mysql:3306/flashsale

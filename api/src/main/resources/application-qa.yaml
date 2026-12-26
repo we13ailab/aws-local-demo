@@ -1,2 +1,7 @@
 app:
   environment: qa
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

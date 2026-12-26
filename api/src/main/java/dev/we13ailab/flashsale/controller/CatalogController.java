@@ -1,10 +1,10 @@
-package dev.we13ailab.flashsale.catalog;
+package dev.we13ailab.flashsale.controller;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import dev.we13ailab.flashsale.dto.CreateProductRequest;
+import dev.we13ailab.flashsale.dto.StockAdjustmentRequest;
+import dev.we13ailab.flashsale.model.Product;
+import dev.we13ailab.flashsale.service.CatalogService;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,7 +24,7 @@ public class CatalogController {
     }
 
     @PostMapping("/products")
-    public ResponseEntity<Product> create(@Valid @RequestBody CreateProduct request) {
+    public ResponseEntity<Product> create(@Valid @RequestBody CreateProductRequest request) {
         Product product = catalog.create(request.sku(), request.name(), request.priceCents());
         return ResponseEntity.created(URI.create("/api/products/" + product.id())).body(product);
     }
@@ -35,13 +35,7 @@ public class CatalogController {
     }
 
     @PostMapping("/inventory/{id}/adjustments")
-    public Product adjust(@PathVariable long id, @Valid @RequestBody StockAdjustment request) {
+    public Product adjust(@PathVariable long id, @Valid @RequestBody StockAdjustmentRequest request) {
         return catalog.adjustStock(id, request.delta());
     }
-
-    public record CreateProduct(@NotBlank @Size(max = 80) String sku,
-                                @NotBlank @Size(max = 200) String name,
-                                @Min(0) long priceCents) {}
-
-    public record StockAdjustment(@Min(-1_000_000) @Max(1_000_000) int delta) {}
 }

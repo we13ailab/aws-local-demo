@@ -18,14 +18,14 @@ export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-e
 aws --endpoint-url "$FLOCI_URL" sts get-caller-identity
 ```
 
-Commands assume a Unix shell and the exports above. A later `compose.yaml` will put the application and Floci on one network, set `FLOCI_HOSTNAME=floci`, and use `http://floci:4566` from application containers. We will pin image and dependency versions during implementation. Floci RDS needs the published proxy port range; ECR uses 4566; EKS publishes its own Kubernetes API port.
+Commands assume a Unix shell and the exports above. `compose.yaml` puts the application and Floci on one network, sets `FLOCI_HOSTNAME=floci`, and uses `http://floci:4566` from application containers. Pin image and dependency versions during implementation. Floci RDS needs the published proxy port range; ECR uses 4566; EKS publishes its own Kubernetes API port.
 
 ## Phases
 
 | Phase | Deliverable | Primary checks |
 | --- | --- | --- |
-| 0 | Java 21, Spring Boot 4.x, Swagger, Compose, health | implemented; API and OpenAPI tests pass |
-| 1 | Product, inventory, order, MySQL migrations | implemented; stock and idempotency tests pass |
+| 0 | Java 21, Spring Boot 4.x, Swagger, Compose, health | implemented; API, error-contract, async/virtual-thread, and OpenAPI tests pass |
+| 1 | Product, inventory, order, MySQL migrations, Spring Data JPA | implemented; stock, idempotency, and MySQL concurrency tests pass |
 | 2 | Redis cache and rate limits | hit, miss, TTL, throttling |
 | 3 | SQS, outbox, worker, DLQ | retry and idempotency |
 | 4 | SNS, DynamoDB, S3, SES | status fanout, timeline, invoice, email |
@@ -41,7 +41,7 @@ Commands assume a Unix shell and the exports above. A later `compose.yaml` will 
 | --- | --- | --- |
 | [Spring Boot](services/spring-boot.md), [Swagger](services/swagger.md), [MySQL](services/mysql.md), [Redis](services/redis.md) | [SQS](services/sqs.md), [SNS](services/sns.md), [DynamoDB](services/dynamodb.md), [S3](services/s3.md), [SES](services/ses.md), [EventBridge](services/eventbridge.md), [Cognito](services/cognito.md) | [RDS](services/rds.md), [Secrets Manager](services/secrets-manager.md), [SSM](services/ssm.md), [KMS](services/kms.md), [IAM and STS](services/iam-sts.md), [CloudWatch](services/cloudwatch.md), [API Gateway](services/api-gateway.md), [ECR](services/ecr.md), [EKS](services/eks.md), [Helm](services/helm.md) |
 
-Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps.
+Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps. The mandatory coding and architecture rules for all contributors and agents are in [technical requirements](tech-requirements.md).
 
 The implemented API walkthrough is [Phase 0–1](phase-01.md).
 
@@ -57,7 +57,7 @@ The implemented API walkthrough is [Phase 0–1](phase-01.md).
 These final commands become runnable after the matching phases:
 
 ```bash
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -pl api -am verify
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
 ./scripts/smoke-isolated.sh
 ./scripts/e2e.sh
 helm test flashsale --namespace dev --logs

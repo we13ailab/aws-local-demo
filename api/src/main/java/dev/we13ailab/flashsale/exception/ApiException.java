@@ -1,4 +1,4 @@
-package dev.we13ailab.flashsale.web;
+package dev.we13ailab.flashsale.exception;
 
 import org.springframework.http.HttpStatus;
 

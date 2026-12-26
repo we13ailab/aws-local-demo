@@ -1,6 +1,6 @@
 # Swagger / OpenAPI
 
-**Phase 0.** springdoc OpenAPI 3.x is installed. Product, inventory, and order endpoints are generated in the API contract. Response examples and future local diagnostic endpoints will be added with their phases; `/dev` endpoints will be limited to the `local` profile.
+**Phase 0.** springdoc OpenAPI 3.x is installed. Product, inventory, and order endpoints are generated in the API contract. Swagger UI and `/v3/api-docs` are enabled in `local`, `dev`, `qa`, and `test`, and disabled in `prod`. Response examples and future local diagnostic endpoints will be added with their phases; `/dev` endpoints will be limited to the `local` profile.
 
 **Check:**
 

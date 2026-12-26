@@ -1,6 +1,6 @@
 # MySQL
 
-**Phase 1.** MySQL is the source of truth for products, inventory, orders, and the transactional outbox. The initial schema and APIs are implemented. A plain MySQL container supports local development; Phase 5 switches the JDBC URL to Floci RDS MySQL. Never maintain two independent order databases.
+**Phase 1.** MySQL is the source of truth for products, inventory, orders, and the transactional outbox. The initial schema and APIs are implemented with Spring Data JPA entities/repositories and Flyway migrations. A plain MySQL container supports local development; Phase 5 switches the JDBC URL to Floci RDS MySQL. Never maintain two independent order databases.
 
 **Isolated check:**
 

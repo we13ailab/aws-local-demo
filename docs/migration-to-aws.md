@@ -7,7 +7,7 @@ git switch -c release/aws-migration
 git status --short
 ```
 
-The branch command is **planned**, not run now. This workspace does not yet contain a Git repository or application implementation.
+The branch command is **planned**, not run now. The repository contains the Phase 0–1 application implementation and passing local checks; later phases still need to add the AWS service integrations, infrastructure, and CI described below.
 
 ## Is it only configuration changes?
 
