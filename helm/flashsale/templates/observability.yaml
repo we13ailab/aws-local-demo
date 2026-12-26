@@ -168,6 +168,8 @@ metadata:
     app.kubernetes.io/name: flashsale-observability
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: flashsale-observability
