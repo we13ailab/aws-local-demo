@@ -1,6 +1,6 @@
 # Amazon EventBridge
 
-**Phase 6.** Use rules for inventory reservation expiry and scheduled housekeeping. Core order status still uses SNS. EventBridge targets SQS so processing remains retryable.
+**Phase 6 — reservation expiry implemented.** In the `local` profile, EventBridge provisions a `rate(1 minute)` rule with an SQS target. The API records each reservation deadline in MySQL. The SQS consumer locks due `PLACED` orders, marks them `EXPIRED`, releases stock, and writes an outbox event in one transaction. Repeated ticks are safe because only still-`PLACED` orders can expire. Confirmed orders are not affected. Other profiles can enable expiry and configure the rule and queue names through environment settings.
 
 **Isolated Floci check:**
 
@@ -16,4 +16,4 @@ aws --endpoint-url "$FLOCI_URL" sqs receive-message \
   --queue-url "$FLOCI_URL/000000000000/expiry-work" --wait-time-seconds 2
 ```
 
-Provisioning will add the target queue policy. **Planned application check:** an expired reservation produces one compensating stock update. [Floci EventBridge](https://github.com/floci-io/floci/blob/main/docs/services/eventbridge.md)
+`EventBridgeExpiryProvisioner` creates the scheduled rule, target queue, dead-letter queue, and a queue policy scoped to the rule ARN. `Phase6IntegrationTest` verifies the rule target and sends a tick through SQS to check that stock is restored once. [Floci EventBridge](https://github.com/floci-io/floci/blob/main/docs/services/eventbridge.md)

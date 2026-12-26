@@ -11,15 +11,25 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.awscore.client.builder.AwsClientBuilder;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.eventbridge.EventBridgeClient;
+import software.amazon.awssdk.services.iam.IamClient;
+import software.amazon.awssdk.services.kms.KmsClient;
+import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
+import software.amazon.awssdk.services.cloudwatchlogs.CloudWatchLogsClient;
+import software.amazon.awssdk.services.rds.RdsClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
 import software.amazon.awssdk.services.ses.SesClient;
 import software.amazon.awssdk.services.sns.SnsClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.ssm.SsmClient;
+import software.amazon.awssdk.services.sts.StsClient;
 
 @Configuration
-@EnableConfigurationProperties({AwsProperties.class, MessagingProperties.class})
+@EnableConfigurationProperties({AwsProperties.class, MessagingProperties.class,
+        PlatformProperties.class, Phase6Properties.class})
 public class AwsConfiguration {
 
     @Bean
@@ -64,6 +74,51 @@ public class AwsConfiguration {
     @Bean
     public SesClient sesClient(AwsProperties properties) {
         return configure(SesClient.builder(), properties).build();
+    }
+
+    @Bean
+    public RdsClient rdsClient(AwsProperties properties) {
+        return configure(RdsClient.builder(), properties).build();
+    }
+
+    @Bean
+    public SecretsManagerClient secretsManagerClient(AwsProperties properties) {
+        return configure(SecretsManagerClient.builder(), properties).build();
+    }
+
+    @Bean
+    public SsmClient ssmClient(AwsProperties properties) {
+        return configure(SsmClient.builder(), properties).build();
+    }
+
+    @Bean
+    public KmsClient kmsClient(AwsProperties properties) {
+        return configure(KmsClient.builder(), properties).build();
+    }
+
+    @Bean
+    public IamClient iamClient(AwsProperties properties) {
+        return configure(IamClient.builder(), properties).build();
+    }
+
+    @Bean
+    public StsClient stsClient(AwsProperties properties) {
+        return configure(StsClient.builder(), properties).build();
+    }
+
+    @Bean
+    public EventBridgeClient eventBridgeClient(AwsProperties properties) {
+        return configure(EventBridgeClient.builder(), properties).build();
+    }
+
+    @Bean
+    public CognitoIdentityProviderClient cognitoIdentityProviderClient(AwsProperties properties) {
+        return configure(CognitoIdentityProviderClient.builder(), properties).build();
+    }
+
+    @Bean
+    public CloudWatchLogsClient cloudWatchLogsClient(AwsProperties properties) {
+        return configure(CloudWatchLogsClient.builder(), properties).build();
     }
 
     private static String publicEndpoint(AwsProperties properties) {

@@ -2,6 +2,7 @@ package dev.we13ailab.flashsale.demo;
 
 import dev.we13ailab.flashsale.config.AwsProperties;
 import dev.we13ailab.flashsale.config.MessagingProperties;
+import dev.we13ailab.flashsale.config.PlatformProperties;
 import dev.we13ailab.flashsale.config.RedisFeatureProperties;
 import dev.we13ailab.flashsale.model.Order;
 import dev.we13ailab.flashsale.repository.OrderInvoiceRepository;
@@ -22,6 +23,7 @@ public class DemoOverviewService {
     private final Environment environment;
     private final AwsProperties aws;
     private final MessagingProperties messaging;
+    private final PlatformProperties platform;
     private final RedisFeatureProperties redis;
     private final ProductRepository products;
     private final OrderRepository orders;
@@ -30,13 +32,14 @@ public class DemoOverviewService {
     private final OrderInvoiceRepository invoices;
 
     public DemoOverviewService(Environment environment, AwsProperties aws,
-                               MessagingProperties messaging, RedisFeatureProperties redis,
-                               ProductRepository products, OrderRepository orders,
-                               OutboxRepository outbox, WorkerReceiptRepository receipts,
-                               OrderInvoiceRepository invoices) {
+                               MessagingProperties messaging, PlatformProperties platform,
+                               RedisFeatureProperties redis, ProductRepository products,
+                               OrderRepository orders, OutboxRepository outbox,
+                               WorkerReceiptRepository receipts, OrderInvoiceRepository invoices) {
         this.environment = environment;
         this.aws = aws;
         this.messaging = messaging;
+        this.platform = platform;
         this.redis = redis;
         this.products = products;
         this.orders = orders;
@@ -120,7 +123,37 @@ public class DemoOverviewService {
                         "Order status emails delivered by the notification worker and captured locally.",
                         ses.fromAddress(), settings(
                                 "from address", ses.fromAddress(),
-                                "default recipient", ses.toAddress())));
+                                "default recipient", ses.toAddress())),
+                service("rds", "Amazon RDS", "Phase 5",
+                        "Floci RDS MySQL with Flyway migrations; the returned endpoint and port feed Spring Data JPA.",
+                        platform.rds().databaseName() + " @ " + platform.rds().instanceIdentifier(),
+                        settings(
+                                "instance", platform.rds().instanceIdentifier(),
+                                "engine", platform.rds().engine(),
+                                "database", platform.rds().databaseName(),
+                                "managed datasource", String.valueOf(platform.rds().managed()))),
+                service("secretsmanager", "AWS Secrets Manager", "Phase 5",
+                        "Database and signing credentials loaded at startup; local probes report read status only.",
+                        platform.secrets().dbSecretId(), settings(
+                                "database secret", platform.secrets().dbSecretId(),
+                                "signing secret", platform.secrets().signingSecretId())),
+                service("ssm", "AWS Systems Manager", "Phase 5",
+                        "Non-secret feature switches and notification templates cached from Parameter Store.",
+                        platform.ssm().maxOrderQuantityParameter(), settings(
+                                "max order quantity parameter", platform.ssm().maxOrderQuantityParameter(),
+                                "notification template", platform.ssm().notificationSubjectTemplateParameter(),
+                                "cache TTL", platform.ssm().cacheTtl().toString())),
+                service("kms", "AWS KMS", "Phase 5",
+                        "Customer-managed key for encrypt/decrypt and SSE-KMS S3 probe objects.",
+                        platform.kms().keyAlias(), settings(
+                                "key alias", platform.kms().keyAlias(),
+                                "description", platform.kms().keyDescription())),
+                service("iam", "AWS IAM & STS", "Phase 5",
+                        "Separate API, order worker, and notification worker roles identified through STS.",
+                        platform.iam().apiRoleName(), settings(
+                                "API role", platform.iam().apiRoleName(),
+                                "order worker role", platform.iam().orderWorkerRoleName(),
+                                "notification worker role", platform.iam().notificationRoleName())));
     }
 
     private static DemoOverview.ServiceInfo service(String id, String name, String phase,

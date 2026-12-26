@@ -40,6 +40,18 @@ public class AwsResilience {
         }
     }
 
+    public <T> T executeRequired(String breaker, String operation, Supplier<T> action) {
+        CircuitBreaker circuitBreaker = registry.circuitBreaker(breaker);
+        try {
+            return circuitBreaker.executeSupplier(action);
+        } catch (RuntimeException error) {
+            log.atWarn().addKeyValue("operation", operation).addKeyValue("breaker", breaker)
+                    .setCause(error).log("Required AWS call failed");
+            recordFailure(breaker, operation, error);
+            throw error;
+        }
+    }
+
     private void recordFailure(String breaker, String operation, RuntimeException error) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("breaker", breaker);
@@ -59,6 +71,15 @@ public class AwsResilience {
             case "dynamodb" -> "dynamodb";
             case "s3" -> "s3";
             case "ses" -> "ses";
+            case "rds" -> "rds";
+            case "secretsmanager" -> "secretsmanager";
+            case "ssm" -> "ssm";
+            case "kms" -> "kms";
+            case "iam" -> "iam";
+            case "sts" -> "sts";
+            case "eventbridge" -> "eventbridge";
+            case "cognito" -> "cognito";
+            case "cloudwatchlogs" -> "cloudwatchlogs";
             default -> breaker;
         };
     }

@@ -39,6 +39,54 @@ app:
     access-key: ${AWS_ACCESS_KEY_ID:}
     secret-key: ${AWS_SECRET_ACCESS_KEY:}
     account-id: ${AWS_ACCOUNT_ID:000000000000}
+  platform:
+    provision-resources: ${PLATFORM_PROVISION_RESOURCES:false}
+    load-secrets-on-startup: ${PLATFORM_LOAD_SECRETS_ON_STARTUP:false}
+    rds:
+      managed: ${RDS_MANAGED:false}
+      instance-identifier: ${RDS_INSTANCE_IDENTIFIER:flashsale-db}
+      instance-class: ${RDS_INSTANCE_CLASS:db.t3.micro}
+      engine: ${RDS_ENGINE:mysql}
+      database-name: ${RDS_DATABASE_NAME:flashsale}
+      allocated-storage-gb: ${RDS_ALLOCATED_STORAGE_GB:20}
+      master-username: ${RDS_MASTER_USERNAME:}
+      master-user-password: ${RDS_MASTER_USER_PASSWORD:}
+      startup-timeout-seconds: ${RDS_STARTUP_TIMEOUT_SECONDS:180}
+    secrets:
+      db-secret-id: ${DB_SECRET_ID:flashsale/db}
+      signing-secret-id: ${SIGNING_SECRET_ID:flashsale/signing}
+    ssm:
+      max-order-quantity-parameter: ${SSM_MAX_ORDER_QUANTITY_PARAMETER:/flashsale/max-order-quantity}
+      notification-subject-template-parameter: ${SSM_NOTIFICATION_SUBJECT_PARAMETER:/flashsale/notification-subject-template}
+      cache-ttl: ${SSM_CACHE_TTL:30s}
+    kms:
+      key-alias: ${KMS_KEY_ALIAS:alias/flashsale}
+      key-description: ${KMS_KEY_DESCRIPTION:flashsale}
+    iam:
+      api-role-name: ${IAM_API_ROLE_NAME:flashsale-api}
+      order-worker-role-name: ${IAM_ORDER_WORKER_ROLE_NAME:flashsale-order-worker}
+      notification-role-name: ${IAM_NOTIFICATION_ROLE_NAME:flashsale-notification-worker}
+  phase6:
+    provision-resources: ${PHASE6_PROVISION_RESOURCES:false}
+    expiry:
+      enabled: ${RESERVATION_EXPIRY_ENABLED:false}
+      queue: ${RESERVATION_EXPIRY_QUEUE:reservation-expiry-work}
+      dead-letter-queue: ${RESERVATION_EXPIRY_DLQ:reservation-expiry-dlq}
+      rule-name: ${RESERVATION_EXPIRY_RULE:flashsale-reservation-expiry}
+      schedule-expression: ${RESERVATION_EXPIRY_SCHEDULE:rate(1 minute)}
+      reservation-ttl: ${RESERVATION_TTL:15m}
+      batch-size: ${RESERVATION_EXPIRY_BATCH_SIZE:100}
+      visibility-timeout-ms: ${RESERVATION_EXPIRY_VISIBILITY_TIMEOUT_MS:30000}
+      retry-delay-ms: ${RESERVATION_EXPIRY_RETRY_DELAY_MS:5000}
+    cognito:
+      enabled: ${COGNITO_ENABLED:false}
+      user-pool-id: ${COGNITO_USER_POOL_ID:}
+      user-pool-name: ${COGNITO_USER_POOL_NAME:flashsale-local}
+      app-client-id: ${COGNITO_APP_CLIENT_ID:}
+      app-client-name: ${COGNITO_APP_CLIENT_NAME:flashsale-local-client}
+    cloud-watch:
+      log-group: ${CLOUDWATCH_LOG_GROUP:/flashsale/api}
+      log-stream: ${CLOUDWATCH_LOG_STREAM:api-local}
   messaging:
     enabled: ${MESSAGING_ENABLED:true}
     scheduling-enabled: ${MESSAGING_SCHEDULING_ENABLED:true}
@@ -116,6 +164,69 @@ resilience4j:
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
       ses:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      rds:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      secretsmanager:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      ssm:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      kms:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      iam:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      sts:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      eventbridge:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      cognito:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      cloudwatchlogs:
         sliding-window-size: 20
         minimum-number-of-calls: 5
         failure-rate-threshold: 50

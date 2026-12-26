@@ -1,6 +1,6 @@
 # IAM and STS
 
-**Phase 5.** Define separate API, order worker, and notification worker roles with only their required S3, SQS, SNS, DynamoDB, SES, and secret actions. STS identifies the current principal. Local dummy keys are never used in AWS; EKS workloads receive role credentials through an AWS-supported workload identity mechanism.
+**Phase 5 — local integration implemented.** When local resource provisioning is enabled, the app creates or updates separate API, order worker, and notification worker roles with service-specific inline policies. `GET /dev/probes/identity` reports the active STS caller identity and role/policy names. Local dummy keys are never used in AWS. Production role trust and permission policies still need to be provisioned by deployment infrastructure using the chosen EKS workload identity mechanism.
 
 **Isolated Floci check:**
 

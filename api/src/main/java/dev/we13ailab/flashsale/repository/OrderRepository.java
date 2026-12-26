@@ -4,6 +4,9 @@ import dev.we13ailab.flashsale.entity.OrderEntity;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
+import dev.we13ailab.flashsale.model.OrderStatus;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -23,4 +26,10 @@ public interface OrderRepository extends JpaRepository<OrderEntity, String> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from OrderEntity o where o.id = :id")
     Optional<OrderEntity> findForUpdate(@Param("id") String id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from OrderEntity o where o.status = :status and o.reservationExpiresAt <= :now "
+            + "order by o.reservationExpiresAt asc")
+    List<OrderEntity> findExpiredForUpdate(@Param("status") OrderStatus status,
+                                           @Param("now") Instant now, Pageable pageable);
 }

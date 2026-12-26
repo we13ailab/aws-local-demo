@@ -16,6 +16,17 @@ app:
     enabled: false
     scheduling-enabled: false
     provision-resources: false
+  platform:
+    provision-resources: false
+    load-secrets-on-startup: false
+    rds:
+      managed: false
+  phase6:
+    provision-resources: false
+    expiry:
+      enabled: false
+    cognito:
+      enabled: false
   redis:
     enabled: false
     product-ttl: 30s

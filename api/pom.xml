@@ -17,6 +17,16 @@
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>dynamodb</artifactId><version>${aws-sdk.version}</version></dependency>
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId><version>${aws-sdk.version}</version></dependency>
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>ses</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>rds</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>secretsmanager</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>ssm</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>kms</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>iam</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>sts</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>eventbridge</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>cognitoidentityprovider</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>cloudwatchlogs</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-flyway</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>

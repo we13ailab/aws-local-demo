@@ -4,6 +4,16 @@
     "description": "End-to-end local demo collection: products, inventory, idempotent orders, fulfillment timeline/invoice endpoints, local diagnostics, and dashboard backend APIs.\n\nStart stack with `docker compose up --build -d`, then import `postman/FlashSale-Local.postman_environment.json` and select it. The `local` Spring profile enables `/dev/probes/**` and `/dev/dashboard/**`; `prod` does not map them.\n\nRun the collection with the Collection Runner in order. Tests capture `productId`, `orderId`, `sqsProbeId`, and `snsEventId` into the environment for later requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
   "item": [
     {
       "name": "Platform",
@@ -92,7 +102,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -141,7 +154,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -187,12 +203,18 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customerId\": \"postman-customer\",\n  \"productId\": {{productId}},\n  \"quantity\": 1\n}"
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": {{productId}},\n  \"quantity\": 1\n}"
             },
             "url": "{{baseUrl}}/api/orders"
           }
@@ -202,12 +224,18 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customerId\": \"postman-customer\",\n  \"productId\": {{productId}},\n  \"quantity\": 1\n}"
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": {{productId}},\n  \"quantity\": 1\n}"
             },
             "url": "{{baseUrl}}/api/orders"
           },
@@ -359,7 +387,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -380,7 +411,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -417,7 +451,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -431,6 +468,116 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/dev/probes/sns/{{snsEventId}}"
+          }
+        },
+        {
+          "name": "Probe Secrets Manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('secrets readable without revealing values', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.ok).to.eql(true);",
+                  "  pm.expect(body.secrets.length).to.eql(2);",
+                  "  pm.expect(body.secrets.every(s => s.read)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/probes/secrets"
+          }
+        },
+        {
+          "name": "Read SSM parameters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('parameters loaded from SSM', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.ok).to.eql(true);",
+                  "  pm.expect(body.maxOrderQuantity).to.be.above(0);",
+                  "  pm.expect(body.notificationSubjectTemplate).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/probes/parameters"
+          }
+        },
+        {
+          "name": "Run KMS + SSE-KMS S3 probe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('KMS encrypt/decrypt and encrypted S3 object verified', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.ok).to.eql(true);",
+                  "  pm.expect(body.encryptDecryptVerified).to.eql(true);",
+                  "  pm.expect(body.encryptedObjectVerified).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/probes/kms"
+          }
+        },
+        {
+          "name": "Write CloudWatch Logs probe",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/probes/cloudwatch"
+          }
+        },
+        {
+          "name": "Probe RDS endpoint",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/probes/rds"
+          }
+        },
+        {
+          "name": "Probe IAM roles and STS caller identity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('identity and workload roles reachable', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.caller.available).to.eql(true);",
+                  "  pm.expect(body.roles.length).to.eql(3);",
+                  "  pm.expect(body.roles.every(r => r.available)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/probes/identity"
           }
         }
       ]
@@ -492,7 +639,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -520,7 +670,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -541,7 +694,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -583,7 +739,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -609,6 +768,13 @@
               }
             }
           ]
+        },
+        {
+          "name": "Platform security overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/platform"
+          }
         }
       ]
     }

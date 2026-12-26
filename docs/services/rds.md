@@ -1,6 +1,6 @@
 # Amazon RDS for MySQL
 
-**Phase 5.** Provision Floci RDS MySQL and switch the same Spring Data JPA datasource configuration used by Phase 1. MySQL stays the only order database. Run Flyway against RDS and rerun catalog, order, and stock tests.
+**Phase 5 — local integration implemented.** With `RDS_MANAGED=true` in the `local` profile, startup provisions or discovers the Floci RDS MySQL instance, reads its endpoint and port, and configures the Spring Data JPA datasource before Flyway runs. MySQL remains the only order database. The default local profile enables this path; set `RDS_MANAGED=false` to use the normal configured datasource during tests or local debugging.
 
 **Isolated Floci check:**
 
@@ -15,3 +15,5 @@ aws --endpoint-url "$FLOCI_URL" rds describe-db-instances \
 ```
 
 Use the **returned** host and port for JDBC; do not assume port 7001. Floci starts a real MySQL container and exposes a TCP proxy through its configured port range. The password above is local demo data only. [Floci RDS](https://github.com/floci-io/floci/blob/main/docs/services/rds.md)
+
+`GET /dev/probes/rds` reports the instance metadata. `Phase5PlatformIntegrationTest` exercises instance provisioning and migrations against the returned endpoint when Docker is available. Non-local profiles do not provision RDS; configure their datasource and infrastructure through deployment settings.

@@ -79,6 +79,12 @@ class ApiDocsContractTest {
                 "{{baseUrl}}/dev/probes/sqs/redrive",
                 "{{baseUrl}}/dev/probes/sns",
                 "{{baseUrl}}/dev/probes/sns/{{snsEventId}}",
+                "{{baseUrl}}/dev/probes/secrets",
+                "{{baseUrl}}/dev/probes/parameters",
+                "{{baseUrl}}/dev/probes/kms",
+                "{{baseUrl}}/dev/probes/rds",
+                "{{baseUrl}}/dev/probes/identity",
+                "{{baseUrl}}/dev/probes/cloudwatch",
                 "{{baseUrl}}/dev/dashboard/overview",
                 "{{baseUrl}}/dev/dashboard/activity?limit=80",
                 "{{baseUrl}}/dev/dashboard/sqs",
@@ -95,7 +101,8 @@ class ApiDocsContractTest {
                 "{{baseUrl}}/dev/dashboard/workers/order",
                 "{{baseUrl}}/dev/dashboard/workers/timeline",
                 "{{baseUrl}}/dev/dashboard/workers/notification",
-                "{{baseUrl}}/dev/dashboard/journey");
+                "{{baseUrl}}/dev/dashboard/journey",
+                "{{baseUrl}}/dev/dashboard/platform");
         for (String url : requiredUrls) {
             assertTrue(collectionText.contains(url), "Postman collection missing " + url);
         }

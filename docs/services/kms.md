@@ -1,6 +1,6 @@
 # AWS KMS
 
-**Phase 5.** Define keys and policies for data protection where customer-managed keys are needed. Prefer service-managed encryption until a requirement calls for distinct key ownership. Never put plaintext customer data in logs or the repository.
+**Phase 5 — local integration implemented.** The local profile provisions the configured KMS key alias when missing. The local diagnostic probe performs an encrypt/decrypt round trip and writes, reads, then deletes a temporary SSE-KMS S3 probe object. It reports only the probe result and object key; it never uses customer data. Non-local profiles do not provision keys. Never put plaintext customer data in logs or the repository.
 
 **Isolated Floci check:**
 
@@ -12,4 +12,4 @@ aws --endpoint-url "$FLOCI_URL" kms create-alias \
 aws --endpoint-url "$FLOCI_URL" kms describe-key --key-id alias/flashsale-local
 ```
 
-**Planned integrated check:** write and read an encrypted S3 object and verify the deployed role has only the necessary KMS actions. [Floci KMS](https://github.com/floci-io/floci/blob/main/docs/services/kms.md)
+`POST /dev/probes/kms` runs the integrated encrypt/decrypt and SSE-KMS S3 check. [Floci KMS](https://github.com/floci-io/floci/blob/main/docs/services/kms.md)

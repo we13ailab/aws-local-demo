@@ -25,6 +25,8 @@
             <button class="nav-item" data-view="dynamodb"><span class="nav-ico ddb">DDB</span>DynamoDB</button>
             <button class="nav-item" data-view="s3"><span class="nav-ico s3">S3</span>Amazon S3</button>
             <button class="nav-item" data-view="ses"><span class="nav-ico ses">SES</span>Amazon SES</button>
+            <div class="nav-label">Security &amp; Platform</div>
+            <button class="nav-item" data-view="platform"><span class="nav-ico plat">SEC</span>RDS · Secrets · SSM · KMS · IAM</button>
         </nav>
         <div class="sidebar-footer">
             <div class="env-box">
@@ -280,6 +282,46 @@
                     <div class="panel">
                         <div class="panel-head"><div><h2>Bucket objects</h2><p>Objects in the private bucket with short-lived presigned links.</p></div><button class="btn small ghost" data-action="refresh-s3">Refresh</button></div>
                         <div id="s3-objects" class="table-wrap"></div>
+                    </div>
+                </section>
+
+                <section id="view-platform" class="view">
+                    <div class="action-bar">
+                        <button class="btn primary" data-action="platform-refresh">Refresh platform</button>
+                        <button class="btn" data-action="platform-secrets-probe">Probe Secrets Manager</button>
+                        <button class="btn" data-action="platform-parameters-probe">Read SSM parameters</button>
+                        <button class="btn" data-action="platform-identity-probe">Probe IAM / STS</button>
+                        <button class="btn warning" data-action="platform-kms-probe">Run KMS + SSE-KMS S3 probe</button>
+                    </div>
+                    <div class="stats-grid" id="platform-stats"></div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Amazon RDS for MySQL</h2><p>Floci-managed MySQL endpoint returned by DescribeDBInstances and used by Spring Data JPA.</p></div><span id="platform-rds-state" class="status-chip neutral">loading</span></div>
+                            <div id="platform-rds" class="probe-box muted">Loading RDS metadata…</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>STS identity &amp; IAM workload roles</h2><p>Current caller identity and least-privilege inline policy summaries.</p></div></div>
+                            <div id="platform-identity" class="probe-box muted">Loading identity…</div>
+                        </div>
+                    </div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Secrets Manager</h2><p>Startup-loaded database and signing secrets. Only read status is reported; values never leave the backend.</p></div></div>
+                            <div id="platform-secrets"></div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>SSM Parameter Store</h2><p>Non-secret feature switch and notification template with a TTL cache.</p></div></div>
+                            <div id="platform-parameters"></div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>KMS key &amp; SSE-KMS S3 object</h2><p>Encrypt/decrypt round trip and encrypted S3 probe object stored under probes/.</p></div></div>
+                        <div id="platform-kms"></div>
+                        <div id="platform-probe-result" class="result-box muted">Run a platform probe to see the response trace here.</div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Last platform action trace</h2><p>Response from the latest security or platform probe.</p></div></div>
+                        <div id="platform-trace" class="trace-empty muted">No action yet.</div>
                     </div>
                 </section>
 

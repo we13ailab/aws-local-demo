@@ -44,11 +44,15 @@ public class OrderEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "reservation_expires_at", nullable = false)
+    private Instant reservationExpiresAt;
+
     protected OrderEntity() {
     }
 
     public static OrderEntity placed(String customerId, long productId, int quantity,
-                                     long unitPriceCents, String idempotencyKey) {
+                                     long unitPriceCents, String idempotencyKey,
+                                     Instant reservationExpiresAt) {
         OrderEntity order = new OrderEntity();
         order.id = UUID.randomUUID().toString();
         order.customerId = customerId;
@@ -58,6 +62,7 @@ public class OrderEntity {
         order.status = OrderStatus.PLACED;
         order.idempotencyKey = idempotencyKey;
         order.createdAt = Instant.now();
+        order.reservationExpiresAt = reservationExpiresAt;
         return order;
     }
 
@@ -68,10 +73,18 @@ public class OrderEntity {
     }
 
     public void cancel() {
-        if (status == OrderStatus.CANCELLED) {
+        if (status == OrderStatus.CANCELLED || status == OrderStatus.EXPIRED) {
             throw new ApiException(HttpStatus.CONFLICT, "Order can no longer be cancelled");
         }
         status = OrderStatus.CANCELLED;
+    }
+
+    public boolean expire() {
+        if (status != OrderStatus.PLACED) {
+            return false;
+        }
+        status = OrderStatus.EXPIRED;
+        return true;
     }
 
     public String getId() {
@@ -96,6 +109,10 @@ public class OrderEntity {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getReservationExpiresAt() {
+        return reservationExpiresAt;
     }
 
     public Order toModel() {

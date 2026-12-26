@@ -1,6 +1,6 @@
 # Flash-sale platform: implementation plan
 
-Phases 0–4 have application code and passing tests. AWS CLI commands below exercise Floci directly once it is running; `/dev/probes/**` and `/dev/dashboard/**` APIs plus the `/dashboard` UI are implemented and mapped only in the `local` profile. Phases 5–9 remain planned.
+Phases 0–6 have local application code and integration tests. AWS CLI commands below exercise Floci directly once it is running; `/dev/probes/**` and `/dev/dashboard/**` APIs plus the `/dashboard` UI are implemented and mapped only in the `local` profile. Phases 7–9 remain planned; AWS infrastructure setup for Phases 5–6 remains deployment work.
 
 ## Use case
 
@@ -29,8 +29,8 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 | 2 | Redis cache, reservation leases, rate limits, Resilience4j | implemented; hit, miss, TTL, throttling, and circuit-breaker tests pass |
 | 3 | SQS, outbox, worker, DLQ | implemented; outbox publish, worker idempotency, probe, DLQ redrive, and Floci integration tests pass |
 | 4 | SNS, DynamoDB, S3, SES | implemented; SNS fanout, DynamoDB timeline, S3 invoice presign, SES email, and Floci integration tests pass |
-| 5 | Floci RDS, Secrets Manager, SSM, KMS, IAM/STS | same workflow on RDS; secure settings |
-| 6 | EventBridge, CloudWatch, Cognito, optional API Gateway | scheduled, observable, authenticated flow |
+| 5 | Floci RDS, Secrets Manager, SSM, KMS, IAM/STS | implemented locally; Floci datasource and migration integration tests pass |
+| 6 | EventBridge, CloudWatch, Cognito, optional API Gateway | implemented locally; expiry, logs, JWT ownership, and Floci integration tests pass; API Gateway remains optional |
 | 7 | ECR, real Floci EKS, Helm | deployed API and workers |
 | 8 | Automated isolated and full journey tests | clean checkout end-to-end run |
 | 9 | `release/aws-migration` branch and AWS migration runbook | real `dev`, then `qa`, then `prod` validation |
@@ -43,7 +43,7 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 
 Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps. The mandatory coding and architecture rules for all contributors and agents are in [technical requirements](tech-requirements.md).
 
-The implemented API walkthroughs are [Phase 0–1](phase-01.md), [Phase 2](phase-02.md), the [service guides](services/), and the [local dashboard guide](services/floci-dashboard.md). The interactive `/dashboard` and the `postman/` collection exercise the full Phase 3–4 order journey locally.
+The implemented API walkthroughs are [Phase 0–1](phase-01.md), [Phase 2](phase-02.md), the [service guides](services/), and the [local dashboard guide](services/floci-dashboard.md). The interactive `/dashboard` and the `postman/` collection exercise the local Phase 3–6 workflow; order API requests use Cognito bearer tokens.
 
 ## End-to-end journey to implement
 

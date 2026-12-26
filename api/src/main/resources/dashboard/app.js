@@ -11,7 +11,8 @@
         sns: ['Amazon SNS', 'Publish test events and inspect topic subscriptions and fanout.'],
         dynamodb: ['Amazon DynamoDB', 'Write and query the derived order timeline table.'],
         s3: ['Amazon S3', 'Inspect invoice objects, upload probes, and generate presigned URLs.'],
-        ses: ['Amazon SES', 'Send test email and inspect messages captured by the local emulator.']
+        ses: ['Amazon SES', 'Send test email and inspect messages captured by the local emulator.'],
+        platform: ['Security & Platform', 'Inspect RDS, Secrets Manager, SSM, KMS, IAM, and STS resources behind the API.']
     };
 
     const state = {
@@ -24,6 +25,7 @@
         dynamodb: null,
         s3: null,
         ses: null,
+        platform: null,
         journey: null,
         busy: new Set()
     };
@@ -176,6 +178,12 @@
         if (view === 'dynamodb') loadDynamodb();
         if (view === 's3') loadS3();
         if (view === 'ses') loadSes();
+        if (view === 'platform') loadPlatform();
+    }
+
+    function serviceView(serviceId) {
+        return ['rds', 'secretsmanager', 'ssm', 'kms', 'iam'].includes(serviceId)
+            ? 'platform' : serviceId;
     }
 
     /* --------------------------------------------------------------------- */
@@ -235,7 +243,7 @@
                 <h3>${escapeHtml(service.name)}</h3>
                 <p>${escapeHtml(service.description)}</p>
                 <div class="service-resource">${escapeHtml(service.resource)}</div>
-                <button class="btn small" data-action="open-service" data-service-view="${escapeHtml(service.id)}">Inspect &amp; test →</button>
+                <button class="btn small" data-action="open-service" data-service-view="${escapeHtml(serviceView(service.id))}">Inspect &amp; test →</button>
             </article>
         `).join('');
         $('#service-cards').innerHTML = serviceCards || '<div class="empty-state">No services configured.</div>';
@@ -808,6 +816,153 @@
     }
 
     /* --------------------------------------------------------------------- */
+    /* Security & Platform                                                   */
+    /* --------------------------------------------------------------------- */
+
+    async function loadPlatform() {
+        try {
+            const overview = await api('/dev/dashboard/platform');
+            state.platform = overview;
+            renderPlatform();
+        } catch (error) {
+            $('#platform-stats').innerHTML = '';
+            $('#platform-rds').className = 'probe-box error';
+            $('#platform-rds').textContent = 'Platform unavailable: ' + error.message;
+            $('#platform-identity').className = 'probe-box error';
+            $('#platform-identity').textContent = 'Platform unavailable: ' + error.message;
+            $('#platform-secrets').innerHTML = '';
+            $('#platform-parameters').innerHTML = '';
+            $('#platform-kms').innerHTML = '';
+            $('#platform-rds-state').className = 'status-chip error';
+            $('#platform-rds-state').textContent = 'unavailable';
+        }
+    }
+
+    function renderPlatform() {
+        const data = state.platform;
+        if (!data) return;
+        const rds = data.rds || {};
+        const secrets = data.secrets || {};
+        const params = data.parameters || {};
+        const kms = data.kms || {};
+        const identity = data.identity || {};
+        const roles = data.roles || [];
+        const secretRows = secrets.secrets || [];
+        const readableSecrets = secretRows.filter(secret => secret.read).length;
+        const availableRoles = roles.filter(role => role.available).length;
+        const endpoint = rds.available && rds.endpointAddress
+            ? rds.endpointAddress + ':' + rds.endpointPort : 'endpoint unavailable';
+
+        $('#platform-stats').innerHTML = [
+            stat('RDS MySQL', rds.available ? 'available' : (rds.status || 'unavailable'),
+                rds.engine || 'engine unknown', rds.available ? 'green' : ''),
+            stat('Secrets Manager', readableSecrets + ' / ' + secretRows.length,
+                'readable · values never returned', readableSecrets === secretRows.length && secretRows.length > 0 ? 'green' : ''),
+            stat('SSM Parameter Store', params.ok ? 'loaded' : 'unavailable',
+                'TTL cache ' + (params.cacheTtlSeconds ?? '—') + 's'),
+            stat('KMS', kms.available ? (kms.enabled ? 'enabled' : 'disabled') : 'unavailable',
+                kms.keyAlias || 'no key alias', kms.available ? 'purple' : ''),
+            stat('STS / IAM', identity.available ? 'identified' : 'unavailable',
+                availableRoles + ' / ' + roles.length + ' workload roles', identity.available ? 'blue' : '')
+        ].join('');
+
+        const rdsChip = $('#platform-rds-state');
+        rdsChip.className = 'status-chip ' + (rds.available ? 'ok' : statusClass(rds.status || 'unavailable'));
+        rdsChip.textContent = rds.status || (rds.available ? 'available' : 'unavailable');
+        $('#platform-rds').className = 'probe-box ' + (rds.available ? 'ok' : '');
+        $('#platform-rds').innerHTML = rds.available
+            ? `<div class="chip-list">
+                    <span class="chip">${escapeHtml(rds.instanceIdentifier)}</span>
+                    <span class="chip">${escapeHtml(endpoint)}</span>
+                    <span class="chip">${escapeHtml(rds.engine)} ${escapeHtml(rds.engineVersion || '')}</span>
+                    <span class="chip">${escapeHtml(rds.instanceClass || '—')}</span>
+                    <span class="chip">database ${escapeHtml(rds.databaseName || '—')}</span>
+                    <span class="chip">managed datasource: ${escapeHtml(rds.managed ? 'yes' : 'no')}</span>
+                </div>
+                <div class="small muted" style="margin-top:8px">Spring Data JPA connects to the returned endpoint and port; schema is owned by Flyway.</div>`
+            : `<strong>RDS instance ${escapeHtml(rds.instanceIdentifier || '—')}</strong>
+                <div class="small muted" style="margin-top:6px">status ${escapeHtml(rds.status || 'unavailable')} · managed datasource: ${escapeHtml(rds.managed ? 'yes' : 'no')}</div>`;
+
+        $('#platform-identity').className = 'probe-box ' + (identity.available ? 'ok' : 'error');
+        $('#platform-identity').innerHTML = `
+            <div class="chip-list">
+                <span class="chip">account ${escapeHtml(identity.account || '—')}</span>
+                <span class="chip">userId ${escapeHtml(identity.userId || '—')}</span>
+            </div>
+            <div class="small mono" style="margin-top:8px;word-break:break-all">${escapeHtml(identity.arn || 'STS unavailable')}</div>
+            <div class="role-list" style="margin-top:12px">
+                ${roles.length ? roles.map(role => `
+                    <div class="sub-row">
+                        <div>
+                            <span class="status-chip ${role.available ? 'ok' : 'error'}">${role.available ? 'present' : 'missing'}</span>
+                            <strong>${escapeHtml(role.roleName)}</strong>
+                            <div class="small muted mono" style="word-break:break-all">${escapeHtml(role.arn || '—')}</div>
+                        </div>
+                        <div class="small muted">${(role.inlinePolicies || []).map(policy => `<code>${escapeHtml(policy)}</code>`).join(' ') || 'no inline policies'}</div>
+                    </div>`).join('') : '<div class="empty-state">No IAM roles reported.</div>'}
+            </div>`;
+
+        $('#platform-secrets').innerHTML = secretRows.length
+            ? secretRows.map(secret => `
+                <div class="sub-row">
+                    <div>
+                        <span class="status-chip ${secret.read ? 'ok' : 'error'}">${secret.read ? 'readable' : 'unreadable'}</span>
+                        <code>${escapeHtml(secret.secretId)}</code>
+                    </div>
+                    <div class="small muted">loaded at startup: <strong>${escapeHtml(secret.loadedAtStartup)}</strong></div>
+                </div>`).join('')
+            : '<div class="empty-state">No secrets configured.</div>';
+
+        $('#platform-parameters').innerHTML = `
+            <div class="chip-list">
+                <span class="chip">max order quantity: <strong>${escapeHtml(params.maxOrderQuantity ?? '—')}</strong></span>
+                <span class="chip">cache TTL: ${escapeHtml(params.cacheTtlSeconds ?? '—')}s</span>
+            </div>
+            <div class="small muted" style="margin-top:8px"><code>${escapeHtml(params.maxOrderQuantityParameter || '—')}</code></div>
+            <div class="probe-box" style="margin-top:10px"><strong>Notification subject template</strong>
+                <div class="small" style="margin-top:4px">${escapeHtml(params.notificationSubjectTemplate || '—')}</div>
+                <div class="small muted" style="margin-top:4px"><code>${escapeHtml(params.notificationSubjectTemplateParameter || '—')}</code></div>
+            </div>`;
+
+        $('#platform-kms').innerHTML = kms.available
+            ? `<div class="chip-list">
+                    <span class="chip">key alias ${escapeHtml(kms.keyAlias)}</span>
+                    <span class="chip">key ID ${escapeHtml(kms.keyId)}</span>
+                    <span class="chip">${kms.enabled ? 'enabled' : 'disabled'}</span>
+                </div>
+                <div class="small muted" style="margin-top:8px">${escapeHtml(kms.description || '—')}</div>
+                <div class="small mono muted" style="margin-top:4px;word-break:break-all">${escapeHtml(kms.arn || '—')}</div>`
+            : `<span class="muted">KMS key ${escapeHtml(kms.keyAlias || '—')} is unavailable.</span>`;
+    }
+
+    async function runPlatformProbe(path, method, button, label) {
+        const trace = $('#platform-trace');
+        const result = $('#platform-probe-result');
+        await withButton(button, async () => {
+            trace.className = 'trace-empty muted';
+            trace.textContent = (label || 'Probe') + ' running…';
+            result.className = 'result-box muted';
+            result.textContent = (label || 'Probe') + ' running…';
+            try {
+                const response = await api(path, { method });
+                renderTrace(trace, response, response.ok !== false);
+                result.className = 'result-box ' + (response.ok === false ? 'error' : 'ok');
+                result.innerHTML = `<strong>${escapeHtml(label || 'Probe')} succeeded</strong>
+                    <pre>${escapeHtml(pretty(response))}</pre>`;
+                toast((label || 'Probe') + ' completed');
+                loadPlatform();
+                loadActivity();
+            } catch (error) {
+                renderTrace(trace, error.payload || { error: error.message }, false);
+                result.className = 'result-box error';
+                result.textContent = (label || 'Probe') + ' failed: ' + error.message;
+                loadPlatform();
+                loadActivity();
+            }
+        });
+    }
+
+    /* --------------------------------------------------------------------- */
     /* Journey                                                               */
     /* --------------------------------------------------------------------- */
 
@@ -936,6 +1091,7 @@
             if (view === 'dynamodb') loadDynamodb();
             if (view === 's3') loadS3();
             if (view === 'ses') loadSes();
+            if (view === 'platform') loadPlatform();
             return;
         }
 
@@ -1018,6 +1174,21 @@
                 break;
             case 'refresh-ses':
                 loadSes();
+                break;
+            case 'platform-refresh':
+                loadPlatform();
+                break;
+            case 'platform-secrets-probe':
+                runPlatformProbe('/dev/probes/secrets', 'GET', target, 'Secrets Manager probe');
+                break;
+            case 'platform-parameters-probe':
+                runPlatformProbe('/dev/probes/parameters', 'GET', target, 'SSM parameters probe');
+                break;
+            case 'platform-identity-probe':
+                runPlatformProbe('/dev/probes/identity', 'GET', target, 'IAM / STS probe');
+                break;
+            case 'platform-kms-probe':
+                runPlatformProbe('/dev/probes/kms', 'POST', target, 'KMS + SSE-KMS S3 probe');
                 break;
             default:
                 break;

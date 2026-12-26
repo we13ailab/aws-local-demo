@@ -3,6 +3,7 @@ package dev.we13ailab.flashsale.service;
 import dev.we13ailab.flashsale.config.MessagingProperties;
 import dev.we13ailab.flashsale.demo.DemoActivityRecorder;
 import dev.we13ailab.flashsale.messaging.StatusEventMessage;
+import dev.we13ailab.flashsale.platform.PlatformSettingsService;
 import dev.we13ailab.flashsale.resilience.AwsResilience;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -17,17 +18,21 @@ public class SesMailer {
     private final MessagingProperties props;
     private final AwsResilience resilience;
     private final DemoActivityRecorder activity;
+    private final PlatformSettingsService settings;
 
     public SesMailer(SesClient ses, MessagingProperties props, AwsResilience resilience,
-                     DemoActivityRecorder activity) {
+                     DemoActivityRecorder activity, PlatformSettingsService settings) {
         this.ses = ses;
         this.props = props;
         this.resilience = resilience;
         this.activity = activity;
+        this.settings = settings;
     }
 
     public void send(StatusEventMessage event) {
-        String subject = "Flash sale order " + event.status() + " (" + event.orderId() + ")";
+        String subject = settings.notificationSubjectTemplate()
+                .replace("{status}", event.status())
+                .replace("{orderId}", event.orderId());
         String body = "Order " + event.orderId() + " status is " + event.status()
                 + ". Event ID: " + event.eventId();
         send(props.ses().toAddress(), subject, body);

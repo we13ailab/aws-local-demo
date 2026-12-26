@@ -24,8 +24,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @Tag(name = "Orders", description = "Idempotent order placement, lookup, and cancellation")
+@SecurityRequirement(name = "CognitoBearer")
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
@@ -60,12 +64,17 @@ public class OrderController {
     })
     @PostMapping
     public ResponseEntity<Order> create(
+            @AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "Unique key for safe retries", example = "checkout-1001")
             @RequestHeader("Idempotency-Key") String key,
             @Valid @RequestBody CreateOrderRequest request) {
         if (key.isBlank() || key.length() > 100)
             throw new ApiException(HttpStatus.BAD_REQUEST, "Idempotency-Key must contain 1 to 100 characters");
-        OrderService.CreateResult result = orders.create(request.customerId(), request.productId(),
+        if (jwt != null && !jwt.getSubject().equals(request.customerId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Customer ID must match the authenticated user");
+        }
+        String customerId = jwt == null ? request.customerId() : jwt.getSubject();
+        OrderService.CreateResult result = orders.create(customerId, request.productId(),
                 request.quantity(), key);
         if (!result.created()) return ResponseEntity.ok(result.order());
         return ResponseEntity.created(URI.create("/api/orders/" + result.order().id())).body(result.order());
@@ -79,8 +88,9 @@ public class OrderController {
                             schema = @Schema(implementation = ProblemDetail.class)))
     })
     @GetMapping("/{id}")
-    public Order get(@Parameter(description = "Order identifier", example = "ord-123") @PathVariable String id) {
-        return orders.get(id);
+    public Order get(@AuthenticationPrincipal Jwt jwt,
+                     @Parameter(description = "Order identifier", example = "ord-123") @PathVariable String id) {
+        return jwt == null ? orders.get(id) : orders.getForCustomer(id, jwt.getSubject());
     }
 
     @Operation(summary = "Cancel an order",
@@ -95,7 +105,8 @@ public class OrderController {
                             schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PostMapping("/{id}/cancel")
-    public Order cancel(@Parameter(description = "Order identifier", example = "ord-123") @PathVariable String id) {
-        return orders.cancel(id);
+    public Order cancel(@AuthenticationPrincipal Jwt jwt,
+                        @Parameter(description = "Order identifier", example = "ord-123") @PathVariable String id) {
+        return jwt == null ? orders.cancel(id) : orders.cancelForCustomer(id, jwt.getSubject());
     }
 }

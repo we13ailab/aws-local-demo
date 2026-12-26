@@ -92,10 +92,31 @@ public class OrderService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found"));
     }
 
+    public Order getForCustomer(String id, String customerId) {
+        Order order = get(id);
+        if (!order.customerId().equals(customerId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Order belongs to another customer");
+        }
+        return order;
+    }
+
     public Order cancel(String id) {
         OrderTransactionService.CancelOutcome result = Observation
                 .createNotStarted("flashsale.order.cancel", observations)
                 .observe(() -> transactions.cancel(id));
+        if (result.changed()) {
+            cancelledCounter.increment();
+            reservationLease.close(id);
+            log.atInfo().addKeyValue("orderId", id).log("Order cancelled");
+            audit.record(result.order(), "order.cancelled");
+        }
+        return result.order();
+    }
+
+    public Order cancelForCustomer(String id, String customerId) {
+        OrderTransactionService.CancelOutcome result = Observation
+                .createNotStarted("flashsale.order.cancel", observations)
+                .observe(() -> transactions.cancel(id, customerId));
         if (result.changed()) {
             cancelledCounter.increment();
             reservationLease.close(id);

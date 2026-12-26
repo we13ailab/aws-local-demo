@@ -6,11 +6,11 @@ Start with the [phase plan](docs/README.md) and the mandatory [technical require
 
 ## Current implementation
 
-Phases 0–4 are implemented. The application provides a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service, uses an idempotency key, and writes an `order.placed` outbox row in the same MySQL transaction. The application enables virtual threads and uses `@Async` only for non-critical post-commit audit logging. Redis provides product caching, reservation leases, and order rate limiting behind Resilience4j circuit breakers; MySQL remains authoritative.
+Phases 0–6 are implemented for the local workflow. The application provides a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service, uses an idempotency key, and writes an `order.placed` outbox row in the same MySQL transaction. The application enables virtual threads and uses `@Async` only for non-critical post-commit audit logging. Redis provides product caching, reservation leases, and order rate limiting behind Resilience4j circuit breakers; MySQL remains authoritative.
 
-Phase 3 adds outbox publishing to SQS `order-work`, an order worker that confirms `PLACED` orders with pessimistic locking and idempotent worker receipts, a dead-letter queue, probes, and DLQ redrive. Phase 4 adds SNS `order.status.changed` fanout to independent timeline and notification queues, a DynamoDB order timeline projection, SES status emails, and S3 invoice JSON with short-lived presigned URLs. AWS SDK v2 calls are wrapped in Resilience4j circuit breakers with safe fallbacks. Local AWS resources are provisioned at startup in the `local` profile.
+Phase 3 adds outbox publishing to SQS `order-work`, an order worker that confirms `PLACED` orders with pessimistic locking and idempotent worker receipts, a dead-letter queue, probes, and DLQ redrive. Phase 4 adds SNS `order.status.changed` fanout to independent timeline and notification queues, a DynamoDB order timeline projection, SES status emails, and S3 invoice JSON with short-lived presigned URLs. Phase 5 provisions Floci RDS and platform security services. Phase 6 expires stale reservations through EventBridge and protects order APIs with Cognito JWT validation and customer ownership checks. Local CloudWatch Logs probes and AWS SDK v2 circuit breakers are included.
 
-An interactive local dashboard is served at `http://localhost:8080/dashboard`. It shows MySQL counts, live SQS queues, SNS subscriptions, DynamoDB timeline items, S3 objects, captured SES emails, a behind-the-scenes activity feed, manual worker triggers, service probes, and a one-click order journey across all five AWS services. A Postman collection and environment are in [`postman/`](postman/).
+An interactive local dashboard is served at `http://localhost:8080/dashboard`. It shows MySQL counts, live SQS queues, SNS subscriptions, DynamoDB timeline items, S3 objects, captured SES emails, a behind-the-scenes activity feed, manual worker triggers, service probes, and a one-click order journey. A Postman collection and environment are in [`postman/`](postman/); order API requests require a Cognito access token and matching customer ID.
 
 ## Start and check
 
@@ -61,8 +61,8 @@ The interactive dashboard and `/dev/**` endpoints are mapped only when the `loca
 ## Profiles and safety defaults
 
 - `local` supplies demo database defaults, enables Swagger/OpenAPI, exposes `health,info,metrics,prometheus`, maps `/dev/**` diagnostics and the `/dashboard` UI, defaults to Floci at `http://localhost:4566`, and provisions local AWS resources on startup.
-- `dev` and `qa` inherit required `JDBC_URL`, `DB_USER`, and `DB_PASSWORD` environment variables, use the AWS SDK default credential/endpoint chain, enable Swagger/OpenAPI, and expose only `health,info`.
-- `prod` also requires explicit database credentials, uses the AWS SDK default credential/endpoint chain, disables Swagger/OpenAPI and Prometheus metrics, exposes only the health endpoint, and does not map `/dev/**` or `/dashboard`.
+- `dev` and `qa` inherit required `JDBC_URL`, `DB_USER`, `DB_PASSWORD`, `COGNITO_USER_POOL_ID`, and `COGNITO_APP_CLIENT_ID` environment variables, use the AWS SDK default credential/endpoint chain, enable Swagger/OpenAPI, and expose only `health,info`.
+- `prod` also requires explicit database and Cognito configuration, uses the AWS SDK default credential/endpoint chain, disables Swagger/OpenAPI and Prometheus metrics, exposes only the health endpoint, and does not map `/dev/**` or `/dashboard`.
 
 No database credentials are baked into the shared configuration outside the `local` profile. Local demo credentials in `compose.yaml` are for development only.
 
@@ -74,4 +74,4 @@ Run tests locally with Java 21 and the Maven wrapper:
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
 ```
 
-The test suite includes H2-backed API/error-contract and OpenAPI/Postman contract tests, Redis integration tests, MySQL 8.4 Testcontainers concurrency tests for idempotency, oversell prevention, concurrent cancellation, and Redis resilience, and Floci Testcontainers tests for SQS outbox/worker/DLQ/redrive, SNS fanout, DynamoDB timeline, S3 invoices, SES email, and the local dashboard journey. Container tests require a running Docker daemon and are skipped automatically when Docker is unavailable.
+The test suite includes H2-backed API/error-contract, reservation expiry, and OpenAPI/Postman contract tests; Redis integration tests; MySQL 8.4 Testcontainers concurrency tests for idempotency, oversell prevention, and concurrent cancellation; and Floci Testcontainers tests for Phases 3–6, including RDS migrations, Cognito JWT ownership, EventBridge expiry, and CloudWatch Logs. Container tests require Docker and are skipped automatically when Docker is unavailable.

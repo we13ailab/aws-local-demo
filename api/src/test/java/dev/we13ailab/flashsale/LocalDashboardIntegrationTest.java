@@ -41,6 +41,9 @@ import tools.jackson.databind.ObjectMapper;
         "app.messaging.scheduling-enabled=false",
         "app.messaging.sqs.wait-time-ms=1000",
         "app.messaging.sns.wait-time-ms=1000",
+        "app.platform.provision-resources=true",
+        "app.platform.load-secrets-on-startup=true",
+        "app.platform.rds.managed=false",
         "app.redis.enabled=false"
 })
 @ActiveProfiles({"local", "test"})
@@ -89,6 +92,12 @@ class LocalDashboardIntegrationTest {
         assertTrue(paths.has("/dev/probes/sqs"));
         assertTrue(paths.has("/dev/probes/sns"));
         assertTrue(paths.has("/dev/probes/sqs/redrive"));
+        assertTrue(paths.has("/dev/probes/secrets"));
+        assertTrue(paths.has("/dev/probes/parameters"));
+        assertTrue(paths.has("/dev/probes/kms"));
+        assertTrue(paths.has("/dev/probes/rds"));
+        assertTrue(paths.has("/dev/probes/identity"));
+        assertTrue(paths.has("/dev/dashboard/platform"));
     }
 
     @Test
@@ -116,7 +125,7 @@ class LocalDashboardIntegrationTest {
         assertTrue(overview.get("counts").get("orders").asLong() >= 1);
         assertTrue(overview.get("counts").get("invoices").asLong() >= 1);
         assertTrue(overview.get("messagingEnabled").asBoolean());
-        assertTrue(overview.get("services").size() == 5);
+        assertTrue(overview.get("services").size() == 10);
 
         JsonNode sqs = getJson("/dev/dashboard/sqs");
         List<String> queueNames = sqs.get("queues").valueStream()
@@ -183,6 +192,46 @@ class LocalDashboardIntegrationTest {
             mvc.perform(post("/dev/dashboard/workers/" + worker))
                     .andExpect(status().isOk());
         }
+
+        JsonNode secrets = getJson("/dev/probes/secrets");
+        assertTrue(secrets.get("ok").asBoolean(), secrets.toString());
+        assertEquals(2, secrets.get("secrets").size());
+        assertTrue(secrets.get("secrets").valueStream().allMatch(secret -> secret.get("read").asBoolean()));
+        assertFalse(secrets.toString().contains("local-only-password"));
+        assertFalse(secrets.toString().contains("local-signing-key"));
+
+        JsonNode parameters = getJson("/dev/probes/parameters");
+        assertTrue(parameters.get("ok").asBoolean(), parameters.toString());
+        assertEquals(5, parameters.get("maxOrderQuantity").asInt());
+        assertTrue(parameters.get("notificationSubjectTemplate").asString().contains("{status}"));
+
+        String kmsBody = mvc.perform(post("/dev/probes/kms"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode kms = json.readTree(kmsBody);
+        assertTrue(kms.get("ok").asBoolean(), kmsBody);
+        assertTrue(kms.get("encryptDecryptVerified").asBoolean());
+        assertTrue(kms.get("encryptedObjectVerified").asBoolean());
+        assertTrue(kms.get("objectKey").asString().startsWith("probes/kms-"));
+
+        JsonNode identity = getJson("/dev/probes/identity");
+        assertTrue(identity.get("caller").get("available").asBoolean(), identity.toString());
+        assertNotNull(identity.get("caller").get("account").asString());
+        assertEquals(3, identity.get("roles").size());
+        assertTrue(identity.get("roles").valueStream().allMatch(role -> role.get("available").asBoolean()));
+
+        JsonNode platform = getJson("/dev/dashboard/platform");
+        assertTrue(platform.get("provisionResources").asBoolean());
+        assertFalse(platform.get("rds").get("available").asBoolean());
+        assertTrue(platform.get("secrets").get("ok").asBoolean());
+        assertTrue(platform.get("parameters").get("ok").asBoolean());
+        assertTrue(platform.get("kms").get("available").asBoolean());
+        assertTrue(platform.get("identity").get("available").asBoolean());
+        assertEquals(3, platform.get("roles").size());
+
+        JsonNode rds = getJson("/dev/probes/rds");
+        assertFalse(rds.get("available").asBoolean());
+        assertEquals("flashsale-db", rds.get("instanceIdentifier").asString());
     }
 
     @Test

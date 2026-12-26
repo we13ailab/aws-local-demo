@@ -1,4 +1,7 @@
 spring:
+  flyway:
+    connect-retries: 30
+    connect-retries-interval: 2s
   datasource:
     url: ${JDBC_URL:jdbc:mysql://localhost:3306/flashsale}
     username: ${DB_USER:app}
@@ -13,6 +16,25 @@ app:
     public-endpoint: ${AWS_PUBLIC_ENDPOINT_URL:http://localhost:4566}
     access-key: ${AWS_ACCESS_KEY_ID:test}
     secret-key: ${AWS_SECRET_ACCESS_KEY:test}
+  platform:
+    provision-resources: ${PLATFORM_PROVISION_RESOURCES:true}
+    load-secrets-on-startup: ${PLATFORM_LOAD_SECRETS_ON_STARTUP:true}
+    rds:
+      managed: ${RDS_MANAGED:true}
+      master-username: ${RDS_MASTER_USERNAME:root}
+      master-user-password: ${RDS_MASTER_USER_PASSWORD:local-only-password}
+    ssm:
+      max-order-quantity-parameter: ${SSM_MAX_ORDER_QUANTITY_PARAMETER:/flashsale/local/max-order-quantity}
+      notification-subject-template-parameter: ${SSM_NOTIFICATION_SUBJECT_PARAMETER:/flashsale/local/notification-subject-template}
+    kms:
+      key-alias: ${KMS_KEY_ALIAS:alias/flashsale-local}
+      key-description: ${KMS_KEY_DESCRIPTION:flashsale-local}
+  phase6:
+    provision-resources: ${PHASE6_PROVISION_RESOURCES:true}
+    expiry:
+      enabled: ${RESERVATION_EXPIRY_ENABLED:true}
+    cognito:
+      enabled: ${COGNITO_ENABLED:true}
   messaging:
     provision-resources: ${MESSAGING_PROVISION_RESOURCES:true}
 management:
