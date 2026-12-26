@@ -12,7 +12,9 @@
         dynamodb: ['Amazon DynamoDB', 'Write and query the derived order timeline table.'],
         s3: ['Amazon S3', 'Inspect invoice objects, upload probes, and generate presigned URLs.'],
         ses: ['Amazon SES', 'Send test email and inspect messages captured by the local emulator.'],
-        platform: ['Security & Platform', 'Inspect RDS, Secrets Manager, SSM, KMS, IAM, and STS resources behind the API.']
+        platform: ['Security & Platform', 'Inspect MySQL, Redis, RDS, Secrets Manager, SSM, KMS, IAM, and STS resources.'],
+        phase6: ['Events & Identity', 'Inspect EventBridge expiry, issue Cognito access tokens, and write CloudWatch Logs probes.'],
+        deployment: ['ECR · EKS · Helm', 'Inspect the image repository, cluster, and live API/worker rollout process.']
     };
 
     const state = {
@@ -26,6 +28,8 @@
         s3: null,
         ses: null,
         platform: null,
+        phase6: null,
+        deployment: null,
         journey: null,
         busy: new Set()
     };
@@ -179,11 +183,16 @@
         if (view === 's3') loadS3();
         if (view === 'ses') loadSes();
         if (view === 'platform') loadPlatform();
+        if (view === 'phase6') loadPhase6();
+        if (view === 'deployment') loadDeployment();
     }
 
     function serviceView(serviceId) {
-        return ['rds', 'secretsmanager', 'ssm', 'kms', 'iam'].includes(serviceId)
-            ? 'platform' : serviceId;
+        if (['api'].includes(serviceId)) return 'overview';
+        if (['mysql', 'redis', 'rds', 'secretsmanager', 'ssm', 'kms', 'iam'].includes(serviceId)) return 'platform';
+        if (['eventbridge', 'cognito', 'cloudwatch'].includes(serviceId)) return 'phase6';
+        if (['ecr', 'eks', 'helm'].includes(serviceId)) return 'deployment';
+        return serviceId;
     }
 
     /* --------------------------------------------------------------------- */
@@ -278,17 +287,27 @@
     }
 
     async function redisProbe(button) {
-        const result = $('#quick-result');
+        const result = $('#platform-redis-result') || $('#quick-result');
         await withButton(button, async () => {
             try {
                 const response = await api('/dev/probes/redis', { method: 'POST' });
                 result.className = 'result-box ok';
                 result.innerHTML = `<strong>Redis probe OK</strong> · TTL ${escapeHtml(response.ttlSeconds)}s
                     <pre>${escapeHtml(pretty(response))}</pre>`;
+                const quick = $('#quick-result');
+                if (quick && result !== quick) {
+                    quick.className = 'result-box ok';
+                    quick.innerHTML = `<strong>Redis probe OK</strong> · TTL ${escapeHtml(response.ttlSeconds)}s`;
+                }
                 loadActivity();
             } catch (error) {
                 result.className = 'result-box error';
                 result.innerHTML = `<strong>Redis probe failed</strong> · ${escapeHtml(error.message)}`;
+                const quick = $('#quick-result');
+                if (quick && result !== quick) {
+                    quick.className = 'result-box error';
+                    quick.textContent = 'Redis probe failed: ' + error.message;
+                }
             }
         });
     }
@@ -963,6 +982,221 @@
     }
 
     /* --------------------------------------------------------------------- */
+    /* Phase 6: EventBridge, Cognito, and CloudWatch                         */
+    /* --------------------------------------------------------------------- */
+
+    async function loadPhase6() {
+        try {
+            state.phase6 = await api('/dev/dashboard/phase6');
+            renderPhase6();
+        } catch (error) {
+            $('#phase6-stats').innerHTML = '';
+            $('#phase6-eventbridge').className = 'probe-box error';
+            $('#phase6-eventbridge').textContent = 'Phase 6 status unavailable: ' + error.message;
+            $('#phase6-cognito').className = 'probe-box error';
+            $('#phase6-cognito').textContent = error.message;
+        }
+    }
+
+    function renderPhase6() {
+        const data = state.phase6;
+        if (!data) return;
+        const expiry = data.expiry || {};
+        const rule = expiry.rule || {};
+        const cognito = data.cognito || {};
+        const cloudWatch = data.cloudWatch || {};
+        $('#phase6-stats').innerHTML = [
+            stat('EventBridge expiry', expiry.enabled ? (rule.available ? rule.state : 'configured') : 'disabled',
+                expiry.scheduleExpression || 'no schedule', expiry.enabled ? 'green' : ''),
+            stat('Cognito', cognito.enabled ? 'enabled' : 'disabled',
+                cognito.userPoolName || 'no pool', cognito.enabled ? 'purple' : ''),
+            stat('CloudWatch Logs', cloudWatch.logGroup || 'configured',
+                cloudWatch.logStream || 'no stream', 'blue')
+        ].join('');
+        const eventChip = $('#phase6-eventbridge-state');
+        eventChip.className = 'status-chip ' + (expiry.enabled ? (rule.available ? 'ok' : 'info') : 'neutral');
+        eventChip.textContent = expiry.enabled ? (rule.state || 'configured') : 'disabled';
+        $('#phase6-eventbridge').className = 'probe-box ' + (rule.available ? 'ok' : '');
+        $('#phase6-eventbridge').innerHTML = `<div class="chip-list">
+                <span class="chip">rule <code>${escapeHtml(expiry.ruleName || '—')}</code></span>
+                <span class="chip">schedule ${escapeHtml(expiry.scheduleExpression || '—')}</span>
+                <span class="chip">reservation TTL ${escapeHtml(expiry.reservationTtl || '—')}</span>
+                <span class="chip">queue <code>${escapeHtml(expiry.queue || '—')}</code></span>
+                <span class="chip">DLQ <code>${escapeHtml(expiry.deadLetterQueue || '—')}</code></span>
+            </div>
+            <div class="small muted" style="margin-top:8px">Rule target(s): ${escapeHtml((rule.targets || []).join(', ') || 'not available')}</div>`;
+        const cognitoChip = $('#phase6-cognito-state');
+        cognitoChip.className = 'status-chip ' + (cognito.enabled ? 'ok' : 'neutral');
+        cognitoChip.textContent = cognito.enabled ? 'enabled' : 'disabled';
+        $('#phase6-cognito').className = 'probe-box ' + (cognito.enabled ? 'ok' : '');
+        $('#phase6-cognito').innerHTML = `<div class="chip-list">
+                <span class="chip">pool ${escapeHtml(cognito.userPoolId || cognito.userPoolName || '—')}</span>
+                <span class="chip">client ${escapeHtml(cognito.appClientId || cognito.appClientName || '—')}</span>
+            </div><div class="small mono muted" style="margin-top:8px;word-break:break-all">issuer ${escapeHtml(cognito.issuer || 'not configured')}</div>
+            <div class="small muted" style="margin-top:8px">Order create, read, and cancel require an access token whose subject matches the customer ID.</div>`;
+        $('#phase6-cloudwatch').innerHTML = `<div class="chip-list"><span class="chip">log group <code>${escapeHtml(cloudWatch.logGroup || '—')}</code></span><span class="chip">stream <code>${escapeHtml(cloudWatch.logStream || '—')}</code></span></div>`;
+        $('#phase6-raw').innerHTML = `<pre class="json">${escapeHtml(pretty(data))}</pre>`;
+    }
+
+    async function triggerExpiry(button) {
+        await withButton(button, async () => {
+            const target = $('#phase6-expiry-result');
+            target.className = 'result-box';
+            target.textContent = 'Queueing a reservation expiry tick…';
+            try {
+                const result = await api('/dev/dashboard/phase6/expiry/trigger', { method: 'POST' });
+                target.className = 'result-box ok';
+                target.innerHTML = `<strong>Expiry tick queued</strong><div class="small muted">${escapeHtml(result.queue)} · message ${escapeHtml(result.messageId)}</div>`;
+                toast('Reservation expiry tick queued');
+                loadActivity();
+            } catch (error) {
+                target.className = 'result-box error';
+                target.textContent = error.message;
+            }
+        });
+    }
+
+    async function runCloudWatchProbe(button) {
+        await withButton(button, async () => {
+            const target = $('#phase6-cloudwatch-result');
+            target.className = 'result-box';
+            target.textContent = 'Writing a CloudWatch Logs event…';
+            try {
+                const result = await api('/dev/probes/cloudwatch', { method: 'POST' });
+                target.className = 'result-box ok';
+                target.innerHTML = `<strong>Log event written</strong><div class="small muted">${escapeHtml(result.logGroup)} / ${escapeHtml(result.logStream)} · event ${escapeHtml(result.eventId)}</div>`;
+                toast('CloudWatch Logs probe written');
+                loadActivity();
+            } catch (error) {
+                target.className = 'result-box error';
+                target.textContent = error.message;
+            }
+        });
+    }
+
+    async function createCognitoUser(event) {
+        event.preventDefault();
+        const button = event.submitter || $('#cognito-signup-form button[type="submit"]');
+        await withButton(button, async () => {
+            const username = $('#cognito-username').value.trim();
+            const result = $('#cognito-token-result');
+            result.className = 'result-box';
+            result.textContent = 'Creating Cognito user…';
+            try {
+                const created = await api('/dev/dashboard/cognito/users', {
+                    method: 'POST',
+                    body: { username, email: $('#cognito-email').value.trim(), password: $('#cognito-password').value }
+                });
+                $('#cognito-auth-username').value = username;
+                $('#cognito-auth-password').value = $('#cognito-password').value;
+                result.className = 'result-box ok';
+                result.innerHTML = `<strong>User created</strong><div class="small muted">subject ${escapeHtml(created.userSub)} · confirmed ${escapeHtml(created.confirmed)}</div>`;
+                toast('Cognito user created');
+            } catch (error) {
+                result.className = 'result-box error';
+                result.textContent = error.message;
+            }
+        });
+    }
+
+    async function confirmCognitoUser(button) {
+        await withButton(button, async () => {
+            const username = $('#cognito-auth-username').value.trim();
+            const result = $('#cognito-token-result');
+            try {
+                const confirmed = await api('/dev/dashboard/cognito/users/confirm', {
+                    method: 'POST', body: { username }
+                });
+                result.className = 'result-box ok';
+                result.innerHTML = `<strong>User confirmed</strong><div class="small muted">${escapeHtml(confirmed.username)}</div>`;
+                toast('Cognito user confirmed');
+            } catch (error) {
+                result.className = 'result-box error';
+                result.textContent = error.message;
+            }
+        });
+    }
+
+    async function getCognitoToken(button) {
+        await withButton(button, async () => {
+            const result = $('#cognito-token-result');
+            result.className = 'result-box';
+            result.textContent = 'Authenticating with Cognito…';
+            try {
+                const response = await api('/dev/dashboard/cognito/token', {
+                    method: 'POST',
+                    body: { username: $('#cognito-auth-username').value.trim(), password: $('#cognito-auth-password').value }
+                });
+                const claims = JSON.parse(atob(response.value.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')));
+                result.className = 'result-box ok';
+                result.innerHTML = `<strong>Access token ready</strong><div class="small muted">customer ID (sub): <code>${escapeHtml(claims.sub || '—')}</code> · expires in ${escapeHtml(response.expiresInSeconds)}s</div><textarea readonly rows="5" style="width:100%;margin-top:8px">${escapeHtml(response.value)}</textarea><button class="btn small" data-action="cognito-copy-token" style="margin-top:8px">Copy token</button>`;
+                result.dataset.token = response.value;
+                result.dataset.customerId = claims.sub || '';
+                toast('Cognito access token ready');
+            } catch (error) {
+                result.className = 'result-box error';
+                result.textContent = error.message;
+            }
+        });
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Phase 7: ECR, EKS, and Helm deployment status                          */
+    /* --------------------------------------------------------------------- */
+
+    async function loadDeployment() {
+        try {
+            state.deployment = await api('/dev/dashboard/deployment');
+            renderDeployment();
+        } catch (error) {
+            $('#deployment-stats').innerHTML = '';
+            $('#deployment-ecr').className = 'probe-box error';
+            $('#deployment-ecr').textContent = error.message;
+            $('#deployment-eks').className = 'probe-box error';
+            $('#deployment-eks').textContent = error.message;
+            $('#deployment-k8s').textContent = error.message;
+        }
+    }
+
+    function renderDeployment() {
+        const data = state.deployment;
+        if (!data) return;
+        const cluster = data.cluster || {};
+        const repository = data.repository || {};
+        const kubernetes = data.kubernetes || {};
+        const deployments = kubernetes.deployments || [];
+        const apiDeployment = deployments.find(item => item.name === 'flashsale-api');
+        const workerDeployment = deployments.find(item => item.name === 'flashsale-worker');
+        const replicasReady = deployments.length > 0 && deployments.every(item => item.readyReplicas >= item.desiredReplicas);
+        $('#deployment-stats').innerHTML = [
+            stat('ECR image', repository.latestTag || 'none', repository.available ? repository.repositoryUri : 'repository unavailable', repository.latestTag ? 'green' : ''),
+            stat('EKS cluster', cluster.status || 'unavailable', data.clusterName || '—', cluster.available ? 'purple' : ''),
+            stat('API rollout', apiDeployment ? `${apiDeployment.readyReplicas} / ${apiDeployment.desiredReplicas}` : 'not found', apiDeployment ? 'ready replicas' : data.namespace, apiDeployment?.readyReplicas > 0 ? 'green' : ''),
+            stat('Worker rollout', workerDeployment ? `${workerDeployment.readyReplicas} / ${workerDeployment.desiredReplicas}` : 'not found', workerDeployment ? 'ready replicas' : data.namespace, workerDeployment?.readyReplicas > 0 ? 'green' : '')
+        ].join('');
+        $('#deployment-ecr-state').className = 'status-chip ' + (repository.latestTag ? 'ok' : (repository.available ? 'info' : 'error'));
+        $('#deployment-ecr-state').textContent = repository.latestTag ? 'image available' : (repository.available ? 'empty' : 'unavailable');
+        $('#deployment-ecr').className = 'probe-box ' + (repository.available ? 'ok' : '');
+        $('#deployment-ecr').innerHTML = `<div class="chip-list"><span class="chip">repository <code>${escapeHtml(repository.repositoryUri || '—')}</code></span><span class="chip">tag ${escapeHtml(repository.latestTag || '—')}</span></div><div class="small mono muted" style="margin-top:8px;word-break:break-all">digest ${escapeHtml(repository.imageDigest || '—')}</div><div class="small muted" style="margin-top:6px">pushed ${escapeHtml(repository.pushedAt || '—')}</div>`;
+        $('#deployment-eks-state').className = 'status-chip ' + (cluster.available && cluster.status === 'ACTIVE' ? 'ok' : 'info');
+        $('#deployment-eks-state').textContent = cluster.status || 'unavailable';
+        $('#deployment-eks').className = 'probe-box ' + (cluster.available ? 'ok' : '');
+        $('#deployment-eks').innerHTML = `<div class="chip-list"><span class="chip">cluster <code>${escapeHtml(data.clusterName || '—')}</code></span><span class="chip">namespace ${escapeHtml(data.namespace || '—')}</span><span class="chip">Kubernetes ${escapeHtml(cluster.version || '—')}</span></div><div class="small mono muted" style="margin-top:8px;word-break:break-all">${escapeHtml(cluster.endpoint || 'endpoint unavailable')}</div>`;
+        $('#deployment-k8s-state').className = 'status-chip ' + (kubernetes.available && replicasReady ? 'ok' : (kubernetes.available ? 'warn' : 'error'));
+        $('#deployment-k8s-state').textContent = kubernetes.available ? (replicasReady ? 'rollout ready' : 'rollout pending') : 'not connected';
+        $('#deployment-k8s').innerHTML = deployments.length
+            ? `<table class="data"><thead><tr><th>Deployment</th><th>Ready</th><th>Available</th><th>Image</th><th>Created</th></tr></thead><tbody>${deployments.map(item => `<tr><td><code>${escapeHtml(item.name)}</code></td><td><span class="status-chip ${item.readyReplicas >= item.desiredReplicas ? 'ok' : 'warn'}">${escapeHtml(item.readyReplicas)} / ${escapeHtml(item.desiredReplicas)}</span></td><td>${escapeHtml(item.availableReplicas)}</td><td class="mono">${escapeHtml((item.images || []).join(', '))}</td><td>${escapeHtml(item.createdAt || '—')}</td></tr>`).join('')}</tbody></table>`
+            : `<div class="empty-state">${escapeHtml(kubernetes.message || 'No deployments found.')}</div>`;
+        const processSteps = [
+            { label: 'Build and publish image to Floci ECR', ok: Boolean(repository.latestTag), detail: repository.latestTag ? `${repository.latestTag} · ${repository.imageDigest || ''}` : 'Waiting for an image tag in the configured repository.' },
+            { label: 'Start Floci EKS cluster', ok: cluster.available && cluster.status === 'ACTIVE', detail: cluster.available ? `${cluster.clusterName || data.clusterName} · ${cluster.status}` : 'Cluster metadata is not available yet.' },
+            { label: 'Roll out API deployment with Helm', ok: Boolean(apiDeployment && apiDeployment.readyReplicas >= apiDeployment.desiredReplicas), detail: apiDeployment ? `${apiDeployment.readyReplicas} / ${apiDeployment.desiredReplicas} replicas ready` : 'flashsale-api deployment not found in this namespace.' },
+            { label: 'Roll out worker deployment with Helm', ok: Boolean(workerDeployment && workerDeployment.readyReplicas >= workerDeployment.desiredReplicas), detail: workerDeployment ? `${workerDeployment.readyReplicas} / ${workerDeployment.desiredReplicas} replicas ready` : 'flashsale-worker deployment not found in this namespace.' }
+        ];
+        $('#deployment-process').innerHTML = processSteps.map((step, index) => `<div class="step-card ${step.ok ? 'ok' : 'pending'}"><div class="step-head"><strong>${index + 1}. ${escapeHtml(step.label)}</strong><span class="status-chip ${step.ok ? 'ok' : 'info'}">${step.ok ? 'complete' : 'pending'}</span></div><div class="step-detail">${escapeHtml(step.detail)}</div></div>`).join('');
+    }
+
+    /* --------------------------------------------------------------------- */
     /* Journey                                                               */
     /* --------------------------------------------------------------------- */
 
@@ -1092,6 +1326,8 @@
             if (view === 's3') loadS3();
             if (view === 'ses') loadSes();
             if (view === 'platform') loadPlatform();
+            if (view === 'phase6') loadPhase6();
+            if (view === 'deployment') loadDeployment();
             return;
         }
 
@@ -1190,6 +1426,29 @@
             case 'platform-kms-probe':
                 runPlatformProbe('/dev/probes/kms', 'POST', target, 'KMS + SSE-KMS S3 probe');
                 break;
+            case 'phase6-refresh':
+                loadPhase6();
+                break;
+            case 'phase6-expiry-trigger':
+                triggerExpiry(target);
+                break;
+            case 'phase6-cloudwatch-probe':
+                runCloudWatchProbe(target);
+                break;
+            case 'cognito-confirm':
+                confirmCognitoUser(target);
+                break;
+            case 'cognito-token':
+                getCognitoToken(target);
+                break;
+            case 'cognito-copy-token':
+                navigator.clipboard.writeText($('#cognito-token-result').dataset.token || '')
+                    .then(() => toast('Access token copied'))
+                    .catch(() => toast('Could not copy token', 'error'));
+                break;
+            case 'deployment-refresh':
+                loadDeployment();
+                break;
             default:
                 break;
         }
@@ -1211,6 +1470,7 @@
         createInvoice(orderId, $('#s3-invoice-result'));
     });
     $('#ses-probe-form').addEventListener('submit', sendSesProbe);
+    $('#cognito-signup-form').addEventListener('submit', createCognitoUser);
     $('#journey-form').addEventListener('submit', runJourney);
 
     async function boot() {

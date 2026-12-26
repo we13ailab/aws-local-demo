@@ -26,6 +26,8 @@
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>eventbridge</artifactId><version>${aws-sdk.version}</version></dependency>
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>cognitoidentityprovider</artifactId><version>${aws-sdk.version}</version></dependency>
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>cloudwatchlogs</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>ecr</artifactId><version>${aws-sdk.version}</version></dependency>
+    <dependency><groupId>software.amazon.awssdk</groupId><artifactId>eks</artifactId><version>${aws-sdk.version}</version></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-flyway</artifactId></dependency>

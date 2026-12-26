@@ -16,6 +16,8 @@ import software.amazon.awssdk.services.iam.IamClient;
 import software.amazon.awssdk.services.kms.KmsClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cloudwatchlogs.CloudWatchLogsClient;
+import software.amazon.awssdk.services.ecr.EcrClient;
+import software.amazon.awssdk.services.eks.EksClient;
 import software.amazon.awssdk.services.rds.RdsClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
@@ -29,7 +31,7 @@ import software.amazon.awssdk.services.sts.StsClient;
 
 @Configuration
 @EnableConfigurationProperties({AwsProperties.class, MessagingProperties.class,
-        PlatformProperties.class, Phase6Properties.class})
+        PlatformProperties.class, Phase6Properties.class, Phase7Properties.class})
 public class AwsConfiguration {
 
     @Bean
@@ -119,6 +121,16 @@ public class AwsConfiguration {
     @Bean
     public CloudWatchLogsClient cloudWatchLogsClient(AwsProperties properties) {
         return configure(CloudWatchLogsClient.builder(), properties).build();
+    }
+
+    @Bean
+    public EcrClient ecrClient(AwsProperties properties) {
+        return configure(EcrClient.builder(), properties).build();
+    }
+
+    @Bean
+    public EksClient eksClient(AwsProperties properties) {
+        return configure(EksClient.builder(), properties).build();
     }
 
     private static String publicEndpoint(AwsProperties properties) {

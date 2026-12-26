@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import dev.we13ailab.flashsale.messaging.AwsResourceIdentifiers;
 import dev.we13ailab.flashsale.messaging.ReservationExpiryConsumer;
 import dev.we13ailab.flashsale.model.Product;
 import dev.we13ailab.flashsale.model.OrderStatus;
@@ -41,8 +40,6 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeTy
 import software.amazon.awssdk.services.cloudwatchlogs.CloudWatchLogsClient;
 import software.amazon.awssdk.services.cloudwatchlogs.model.GetLogEventsRequest;
 import software.amazon.awssdk.services.eventbridge.EventBridgeClient;
-import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -89,8 +86,6 @@ class Phase6IntegrationTest {
     @Autowired JwtDecoder decoder;
     @Autowired EventBridgeClient events;
     @Autowired CloudWatchLogsClient cloudWatchLogs;
-    @Autowired SqsClient sqs;
-    @Autowired AwsResourceIdentifiers identifiers;
     @Autowired CatalogService catalog;
     @Autowired OrderService orders;
     @Autowired ReservationExpiryConsumer expiryConsumer;
@@ -107,7 +102,32 @@ class Phase6IntegrationTest {
         assertEquals(1, events.listTargetsByRule(request -> request.rule("flashsale-reservation-expiry"))
                 .targets().size());
 
-        String firstToken = signIn(identity.userPoolId(), identity.appClientId(), "buyer-one-" + UUID.randomUUID());
+        JsonNode phase6Overview = json.readTree(mvc.perform(get("/dev/dashboard/phase6"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(phase6Overview.get("expiry").get("rule").get("available").asBoolean());
+        assertEquals(identity.userPoolId(), phase6Overview.get("cognito").get("userPoolId").asString());
+
+        String firstUsername = "buyer-one-" + UUID.randomUUID();
+        String firstPassword = "Strong-test-Password-123!";
+        String signupBody = json.writeValueAsString(Map.of("username", firstUsername,
+                "email", firstUsername + "@example.test", "password", firstPassword));
+        JsonNode signUp = json.readTree(mvc.perform(post("/dev/dashboard/cognito/users")
+                        .contentType(MediaType.APPLICATION_JSON).content(signupBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+        mvc.perform(post("/dev/dashboard/cognito/users/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("username", firstUsername))))
+                .andExpect(status().isOk());
+        JsonNode access = json.readTree(mvc.perform(post("/dev/dashboard/cognito/token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("username", firstUsername,
+                                "password", firstPassword))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertEquals(signUp.get("userSub").asString(), decoder.decode(access.get("value").asString()).getSubject());
+        String firstToken = access.get("value").asString();
         String secondToken = signIn(identity.userPoolId(), identity.appClientId(), "buyer-two-" + UUID.randomUUID());
         Jwt firstJwt = decoder.decode(firstToken);
         Product product = catalog.create("phase6-" + UUID.randomUUID(), "Phase 6", 1000);
@@ -147,8 +167,8 @@ class Phase6IntegrationTest {
                         .build()).events().stream()
                 .anyMatch(event -> event.message().contains(logEventId)));
 
-        String queueUrl = identifiers.queueUrl("reservation-expiry-work");
-        sqs.sendMessage(SendMessageRequest.builder().queueUrl(queueUrl).messageBody("expiry-tick").build());
+        mvc.perform(post("/dev/dashboard/phase6/expiry/trigger"))
+                .andExpect(status().isOk());
         assertEquals(1, expiryConsumer.pollOnce());
         assertEquals(OrderStatus.EXPIRED, orders.get(orderId).status());
         assertEquals(1, catalog.get(product.id()).availableQuantity());

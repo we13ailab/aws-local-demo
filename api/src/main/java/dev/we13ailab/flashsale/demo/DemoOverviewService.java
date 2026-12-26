@@ -3,6 +3,8 @@ package dev.we13ailab.flashsale.demo;
 import dev.we13ailab.flashsale.config.AwsProperties;
 import dev.we13ailab.flashsale.config.MessagingProperties;
 import dev.we13ailab.flashsale.config.PlatformProperties;
+import dev.we13ailab.flashsale.config.Phase6Properties;
+import dev.we13ailab.flashsale.config.Phase7Properties;
 import dev.we13ailab.flashsale.config.RedisFeatureProperties;
 import dev.we13ailab.flashsale.model.Order;
 import dev.we13ailab.flashsale.repository.OrderInvoiceRepository;
@@ -25,6 +27,8 @@ public class DemoOverviewService {
     private final MessagingProperties messaging;
     private final PlatformProperties platform;
     private final RedisFeatureProperties redis;
+    private final Phase6Properties phase6;
+    private final Phase7Properties phase7;
     private final ProductRepository products;
     private final OrderRepository orders;
     private final OutboxRepository outbox;
@@ -33,7 +37,8 @@ public class DemoOverviewService {
 
     public DemoOverviewService(Environment environment, AwsProperties aws,
                                MessagingProperties messaging, PlatformProperties platform,
-                               RedisFeatureProperties redis, ProductRepository products,
+                               RedisFeatureProperties redis, Phase6Properties phase6, Phase7Properties phase7,
+                               ProductRepository products,
                                OrderRepository orders, OutboxRepository outbox,
                                WorkerReceiptRepository receipts, OrderInvoiceRepository invoices) {
         this.environment = environment;
@@ -41,6 +46,8 @@ public class DemoOverviewService {
         this.messaging = messaging;
         this.platform = platform;
         this.redis = redis;
+        this.phase6 = phase6;
+        this.phase7 = phase7;
         this.products = products;
         this.orders = orders;
         this.outbox = outbox;
@@ -95,6 +102,21 @@ public class DemoOverviewService {
         MessagingProperties.Ses ses = messaging.ses();
 
         return List.of(
+                service("api", "Spring Boot API", "Phase 0",
+                        "Order, inventory, dashboard, and local service controls.",
+                        "flashsale-api · " + profilesSummary(), settings(
+                                "health", "/actuator/health", "dashboard", "/dashboard", "OpenAPI", "/v3/api-docs")),
+                service("mysql", "MySQL / Flyway", "Phase 1",
+                        "Transactional catalog, stock, orders, idempotency, and outbox storage.",
+                        "Flyway-managed relational database", settings(
+                                "products", String.valueOf(products.count()), "orders", String.valueOf(orders.count()),
+                                "open-in-view", "disabled")),
+                service("redis", "Redis", "Phase 2",
+                        "Product cache, best-effort reservation leases, and order rate limiting.",
+                        redis.enabled() ? "enabled" : "disabled", settings(
+                                "feature enabled", String.valueOf(redis.enabled()),
+                                "product TTL", redis.productTtl().toString(),
+                                "reservation TTL", redis.reservationTtl().toString())),
                 service("sqs", "Amazon SQS", "Phase 3",
                         "Outbox work queue with visibility timeouts, retries, and dead-letter redrive.",
                         sqs.orderWorkQueue(), settings(
@@ -153,7 +175,49 @@ public class DemoOverviewService {
                         platform.iam().apiRoleName(), settings(
                                 "API role", platform.iam().apiRoleName(),
                                 "order worker role", platform.iam().orderWorkerRoleName(),
-                                "notification worker role", platform.iam().notificationRoleName())));
+                                "notification worker role", platform.iam().notificationRoleName())),
+                service("eventbridge", "Amazon EventBridge", "Phase 6",
+                        "Scheduled reservation-expiry rule targeting a durable SQS work queue.",
+                        phase6.expiry().ruleName(), settings(
+                                "enabled", String.valueOf(phase6.expiry().enabled()),
+                                "schedule", phase6.expiry().scheduleExpression(),
+                                "queue", phase6.expiry().queue(),
+                                "dead-letter queue", phase6.expiry().deadLetterQueue())),
+                service("cognito", "Amazon Cognito", "Phase 6",
+                        "RS256 access-token validation and customer ownership for order APIs.",
+                        phase6.cognito().userPoolName(), settings(
+                                "enabled", String.valueOf(phase6.cognito().enabled()),
+                                "user pool", phase6.cognito().userPoolId() == null
+                                        || phase6.cognito().userPoolId().isBlank()
+                                        ? phase6.cognito().userPoolName() : phase6.cognito().userPoolId(),
+                                "app client", phase6.cognito().appClientName())),
+                service("cloudwatch", "Amazon CloudWatch Logs", "Phase 6",
+                        "Structured local log probe and application logging configuration.",
+                        phase6.cloudWatch().logGroup(), settings(
+                                "log group", phase6.cloudWatch().logGroup(),
+                                "log stream", phase6.cloudWatch().logStream())),
+                service("ecr", "Amazon ECR", "Phase 7",
+                        "Container image repository used by the local EKS deployment.",
+                        phase7.ecrRepository(), settings(
+                                "repository", phase7.ecrRepository(),
+                                "dashboard status", String.valueOf(phase7.dashboardEnabled()))),
+                service("eks", "Amazon EKS", "Phase 7",
+                        "Floci-managed k3s cluster running separate API and worker deployments.",
+                        phase7.clusterName(), settings(
+                                "cluster", phase7.clusterName(),
+                                "namespace", phase7.namespace(),
+                                "Helm release", phase7.releaseName())),
+                service("helm", "Helm deployment", "Phase 7",
+                        "Versioned chart deploys API and background workers, with rollout status in this dashboard.",
+                        phase7.releaseName(), settings(
+                                "release", phase7.releaseName(),
+                                "namespace", phase7.namespace(),
+                                "dashboard status", String.valueOf(phase7.dashboardEnabled()))));
+    }
+
+    private String profilesSummary() {
+        String[] active = environment.getActiveProfiles();
+        return active.length == 0 ? "default" : String.join(",", active);
     }
 
     private static DemoOverview.ServiceInfo service(String id, String name, String phase,

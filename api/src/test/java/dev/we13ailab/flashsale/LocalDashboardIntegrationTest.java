@@ -77,6 +77,10 @@ class LocalDashboardIntegrationTest {
         mvc.perform(get("/dashboard/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("FlashSale Cloud Lab")));
+        mvc.perform(get("/dashboard/index.html"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-view=\"deployment\"")));
+        mvc.perform(get("/dashboard/index.html"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Amazon Cognito")));
         mvc.perform(get("/dashboard/app.js"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/dev/dashboard/overview")));
@@ -98,6 +102,10 @@ class LocalDashboardIntegrationTest {
         assertTrue(paths.has("/dev/probes/rds"));
         assertTrue(paths.has("/dev/probes/identity"));
         assertTrue(paths.has("/dev/dashboard/platform"));
+        assertTrue(paths.has("/dev/dashboard/phase6"));
+        assertTrue(paths.has("/dev/dashboard/deployment"));
+        assertTrue(paths.has("/dev/dashboard/cognito/users"));
+        assertTrue(paths.has("/dev/dashboard/cognito/token"));
     }
 
     @Test
@@ -125,7 +133,17 @@ class LocalDashboardIntegrationTest {
         assertTrue(overview.get("counts").get("orders").asLong() >= 1);
         assertTrue(overview.get("counts").get("invoices").asLong() >= 1);
         assertTrue(overview.get("messagingEnabled").asBoolean());
-        assertTrue(overview.get("services").size() == 10);
+        assertEquals(19, overview.get("services").size());
+        List<String> serviceIds = overview.get("services").valueStream()
+                .map(service -> service.get("id").asString()).toList();
+        assertTrue(serviceIds.containsAll(List.of("api", "mysql", "redis", "sqs", "sns", "dynamodb",
+                "s3", "ses", "rds", "secretsmanager", "ssm", "kms", "iam", "eventbridge", "cognito",
+                "cloudwatch", "ecr", "eks", "helm")), serviceIds.toString());
+
+        JsonNode phase6 = getJson("/dev/dashboard/phase6");
+        assertFalse(phase6.get("expiry").get("enabled").asBoolean());
+        JsonNode deployment = getJson("/dev/dashboard/deployment");
+        assertFalse(deployment.get("enabled").asBoolean());
 
         JsonNode sqs = getJson("/dev/dashboard/sqs");
         List<String> queueNames = sqs.get("queues").valueStream()

@@ -1,6 +1,6 @@
-# Flash-sale platform: implementation plan
+# Flash-sale platform: implementation and status
 
-Phases 0–6 have local application code and integration tests. AWS CLI commands below exercise Floci directly once it is running; `/dev/probes/**` and `/dev/dashboard/**` APIs plus the `/dashboard` UI are implemented and mapped only in the `local` profile. Phases 7–9 remain planned; AWS infrastructure setup for Phases 5–6 remains deployment work.
+Phases 0–7 have local application code and integration coverage. The `local` profile provisions and exercises AWS-compatible services through Floci; the `/dashboard` UI shows service controls for Phases 0–6 and live ECR/EKS/Helm rollout status for Phase 7. Local diagnostic APIs and the dashboard are mapped only in the `local` profile. AWS-specific infrastructure and identity setup remains deployment work. See the dated [implementation status](project-status.md) for the current cluster, image, rollout, and verification results.
 
 ## Use case
 
@@ -8,7 +8,7 @@ Customers browse products and place orders during a flash sale. MySQL holds prod
 
 ## Local prerequisites and common setup
 
-Install Docker, AWS CLI v2, Java 21, Maven or the future Maven wrapper, `curl`, `kubectl`, and Helm. `jq` is used in a few examples. Run Floci with Docker access for RDS, ECR, and EKS:
+Install Docker, AWS CLI v2, Java 21, the Maven wrapper, `curl`, `kubectl`, Helm, and `jq`. Run Floci with Docker access for RDS, ECR, and real local EKS (k3s):
 
 ```bash
 docker run -d --name floci -p 4566:4566 -p 7001-7099:7001-7099 \
@@ -31,9 +31,9 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 | 4 | SNS, DynamoDB, S3, SES | implemented; SNS fanout, DynamoDB timeline, S3 invoice presign, SES email, and Floci integration tests pass |
 | 5 | Floci RDS, Secrets Manager, SSM, KMS, IAM/STS | implemented locally; Floci datasource and migration integration tests pass |
 | 6 | EventBridge, CloudWatch, Cognito, optional API Gateway | implemented locally; expiry, logs, JWT ownership, and Floci integration tests pass; API Gateway remains optional |
-| 7 | ECR, real Floci EKS, Helm | deployed API and workers |
-| 8 | Automated isolated and full journey tests | clean checkout end-to-end run |
-| 9 | `release/aws-migration` branch and AWS migration runbook | real `dev`, then `qa`, then `prod` validation |
+| 7 | ECR, real Floci EKS, Helm | deployed and verified locally; ECR image `phase7-dee5947-dirty`, active Floci EKS cluster, API and worker each ready at 1/1, dashboard connected; AWS EKS remains a cloud migration check |
+| 8 | Automated isolated and full journey tests | remaining: automate a clean-checkout full journey; Maven verify currently passes |
+| 9 | `release/aws-migration` branch and AWS migration runbook | remaining: real AWS `dev`, `qa`, and `prod` validation |
 
 ## Service guides
 
@@ -43,11 +43,11 @@ Commands assume a Unix shell and the exports above. `compose.yaml` puts the appl
 
 Use the [Floci dashboard](services/floci-dashboard.md) to inspect local resources. See [profiles and namespaces](environments.md) for `local`, `dev`, `qa`, and `prod`, and [migration to AWS](migration-to-aws.md) for the final branch and cloud cutover steps. The mandatory coding and architecture rules for all contributors and agents are in [technical requirements](tech-requirements.md).
 
-The implemented API walkthroughs are [Phase 0–1](phase-01.md), [Phase 2](phase-02.md), the [service guides](services/), and the [local dashboard guide](services/floci-dashboard.md). The interactive `/dashboard` and the `postman/` collection exercise the local Phase 3–6 workflow; order API requests use Cognito bearer tokens.
+The implemented API walkthroughs are [Phase 0–1](phase-01.md), [Phase 2](phase-02.md), the [service guides](services/), and the [local dashboard guide](services/floci-dashboard.md). The interactive `/dashboard` and the `postman/` collection exercise service workflows through Phase 6 and show the Phase 7 ECR/EKS/Helm rollout; order API requests use Cognito bearer tokens. The Overview includes 19 service cards, including ECR, EKS, and Helm.
 
 ## End-to-end journey to implement
 
-The journey is implemented for local Floci and covered by Floci integration tests; later phases extend it to Floci RDS and Helm on Floci EKS.
+The journey is implemented for local Floci and covered by Floci integration tests. Phase 7 deploys the same API and worker image to Helm on Floci EKS, with Floci RDS and Redis reachable over the shared Docker network.
 
 1. Create a product and add 10 units.
 2. Place an order with an idempotency key; repeat the request and receive the same order.
@@ -56,13 +56,13 @@ The journey is implemented for local Floci and covered by Floci integration test
 5. Verify the invoice object exists in S3 and SES records an email.
 6. Repeat the journey against Floci RDS, then against the Helm deployment on Floci EKS.
 
-These final commands become runnable after the matching phases:
+Run the required verification and local Phase 7 deployment with:
 
 ```bash
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
-./scripts/smoke-isolated.sh
-./scripts/e2e.sh
-helm test flashsale --namespace dev --logs
+./scripts/deploy-floci-eks.sh
+kubectl -n dev get deployments,pods
+curl -fsS http://localhost:18080/dev/dashboard/deployment | jq
 ```
 
 ## Sources

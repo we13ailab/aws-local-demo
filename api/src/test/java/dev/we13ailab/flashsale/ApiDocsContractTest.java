@@ -102,7 +102,13 @@ class ApiDocsContractTest {
                 "{{baseUrl}}/dev/dashboard/workers/timeline",
                 "{{baseUrl}}/dev/dashboard/workers/notification",
                 "{{baseUrl}}/dev/dashboard/journey",
-                "{{baseUrl}}/dev/dashboard/platform");
+                "{{baseUrl}}/dev/dashboard/platform",
+                "{{baseUrl}}/dev/dashboard/phase6",
+                "{{baseUrl}}/dev/dashboard/phase6/expiry/trigger",
+                "{{baseUrl}}/dev/dashboard/cognito/users",
+                "{{baseUrl}}/dev/dashboard/cognito/users/confirm",
+                "{{baseUrl}}/dev/dashboard/cognito/token",
+                "{{baseUrl}}/dev/dashboard/deployment");
         for (String url : requiredUrls) {
             assertTrue(collectionText.contains(url), "Postman collection missing " + url);
         }

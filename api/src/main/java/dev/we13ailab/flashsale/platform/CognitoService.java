@@ -17,6 +17,11 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.CreateUserP
 import software.amazon.awssdk.services.cognitoidentityprovider.model.ExplicitAuthFlowsType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.ListUserPoolClientsRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.ListUserPoolsRequest;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeType;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AuthFlowType;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminConfirmSignUpRequest;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.InitiateAuthRequest;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.SignUpRequest;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -53,6 +58,43 @@ public class CognitoService {
                 : awsIdentitySettings(userPoolId, appClientId);
         cachedSettings = current;
         return current;
+    }
+
+    public SignUpResult signUp(String username, String email, String password) {
+        IdentitySettings identity = identitySettings();
+        var response = resilience.executeRequired("cognito", "sign up local dashboard user", () ->
+                cognito.signUp(SignUpRequest.builder()
+                        .clientId(identity.appClientId())
+                        .username(username)
+                        .password(password)
+                        .userAttributes(AttributeType.builder().name("email").value(email).build())
+                        .build()));
+        return new SignUpResult(response.userSub(), response.userConfirmed());
+    }
+
+    public void confirmUser(String username) {
+        IdentitySettings identity = identitySettings();
+        resilience.executeRequired("cognito", "confirm local dashboard user", () -> {
+            cognito.adminConfirmSignUp(AdminConfirmSignUpRequest.builder()
+                    .userPoolId(identity.userPoolId())
+                    .username(username)
+                    .build());
+            return true;
+        });
+    }
+
+    public AccessToken authenticate(String username, String password) {
+        IdentitySettings identity = identitySettings();
+        var result = resilience.executeRequired("cognito", "authenticate local dashboard user", () ->
+                cognito.initiateAuth(InitiateAuthRequest.builder()
+                        .clientId(identity.appClientId())
+                        .authFlow(AuthFlowType.USER_PASSWORD_AUTH)
+                        .authParameters(java.util.Map.of("USERNAME", username, "PASSWORD", password))
+                        .build()).authenticationResult());
+        if (result == null || result.accessToken() == null || result.accessToken().isBlank()) {
+            throw new IllegalStateException("Cognito did not return an access token");
+        }
+        return new AccessToken(result.accessToken(), result.expiresIn(), result.tokenType());
     }
 
     private IdentitySettings localDiscoverySettings(String userPoolId, String appClientId) {
@@ -144,5 +186,11 @@ public class CognitoService {
     }
 
     public record IdentitySettings(String userPoolId, String appClientId, String issuer, String jwksUri) {
+    }
+
+    public record SignUpResult(String userSub, boolean confirmed) {
+    }
+
+    public record AccessToken(String value, int expiresInSeconds, String tokenType) {
     }
 }

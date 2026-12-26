@@ -27,6 +27,10 @@
             <button class="nav-item" data-view="ses"><span class="nav-ico ses">SES</span>Amazon SES</button>
             <div class="nav-label">Security &amp; Platform</div>
             <button class="nav-item" data-view="platform"><span class="nav-ico plat">SEC</span>RDS · Secrets · SSM · KMS · IAM</button>
+            <div class="nav-label">Phase 6 Services</div>
+            <button class="nav-item" data-view="phase6"><span class="nav-ico plat">EVT</span>EventBridge · Cognito · CloudWatch</button>
+            <div class="nav-label">Phase 7 Deployment</div>
+            <button class="nav-item" data-view="deployment"><span class="nav-ico plat">EKS</span>ECR · EKS · Helm rollout</button>
         </nav>
         <div class="sidebar-footer">
             <div class="env-box">
@@ -118,7 +122,7 @@
                                 <h2>Run a full order journey</h2>
                                 <p>Creates a product and stock, places an order, drives the outbox and workers, then checks DynamoDB, SES, and S3.</p>
                             </div>
-                            <span class="badge">All 5 AWS services</span>
+                            <span class="badge">Full local service journey</span>
                         </div>
                         <form id="journey-form" class="form-grid">
                             <label>Customer ID
@@ -294,6 +298,13 @@
                         <button class="btn warning" data-action="platform-kms-probe">Run KMS + SSE-KMS S3 probe</button>
                     </div>
                     <div class="stats-grid" id="platform-stats"></div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Core data services</h2><p>MySQL and Redis back the local EKS workloads and the order pipeline.</p></div></div>
+                        <div class="split-grid">
+                            <div class="probe-box ok"><strong>MySQL / Flyway</strong><div class="small muted" style="margin-top:6px">MySQL is authoritative for products, stock, orders, idempotency, and the outbox. Flyway owns schema migrations.</div></div>
+                            <div class="probe-box"><strong>Redis</strong><div class="small muted" style="margin-top:6px">Cache and rate-limit operations use Resilience4j fallbacks; Redis is outside the order correctness path.</div><button class="btn small" style="margin-top:10px" data-action="redis-probe">Run Redis probe</button><div id="platform-redis-result" class="small muted" style="margin-top:8px">No Redis probe run yet.</div></div>
+                        </div>
+                    </div>
                     <div class="split-grid">
                         <div class="panel">
                             <div class="panel-head"><div><h2>Amazon RDS for MySQL</h2><p>Floci-managed MySQL endpoint returned by DescribeDBInstances and used by Spring Data JPA.</p></div><span id="platform-rds-state" class="status-chip neutral">loading</span></div>
@@ -322,6 +333,83 @@
                     <div class="panel">
                         <div class="panel-head"><div><h2>Last platform action trace</h2><p>Response from the latest security or platform probe.</p></div></div>
                         <div id="platform-trace" class="trace-empty muted">No action yet.</div>
+                    </div>
+                </section>
+
+                <section id="view-phase6" class="view">
+                    <div class="action-bar">
+                        <button class="btn primary" data-action="phase6-refresh">Refresh Phase 6 services</button>
+                        <button class="btn" data-action="phase6-expiry-trigger">Queue reservation expiry tick</button>
+                        <button class="btn warning" data-action="phase6-cloudwatch-probe">Write CloudWatch log event</button>
+                    </div>
+                    <div class="stats-grid" id="phase6-stats"></div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Amazon EventBridge</h2><p>Scheduled expiry rule and its SQS target. The tick expires only overdue PLACED orders.</p></div><span id="phase6-eventbridge-state" class="status-chip neutral">loading</span></div>
+                            <div id="phase6-eventbridge" class="probe-box muted">Loading EventBridge rule…</div>
+                            <div id="phase6-expiry-result" class="result-box muted">Queue a manual tick to exercise the same consumer as the scheduled rule.</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Amazon CloudWatch Logs</h2><p>Write a structured diagnostic event to the configured local log group and stream.</p></div></div>
+                            <div id="phase6-cloudwatch" class="probe-box muted">CloudWatch log target will appear after refresh.</div>
+                            <div id="phase6-cloudwatch-result" class="result-box muted">No log event written yet.</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Amazon Cognito</h2><p>Create and confirm a local demo user, then get an access token for order API requests.</p></div><span id="phase6-cognito-state" class="status-chip neutral">loading</span></div>
+                        <div id="phase6-cognito" class="probe-box muted">Loading Cognito pool and client…</div>
+                        <div class="split-grid" style="margin-top:16px">
+                            <form id="cognito-signup-form" class="stack-form panel">
+                                <h3>Create local user</h3>
+                                <label>Username <input id="cognito-username" type="text" value="buyer@example.test" maxlength="128" required></label>
+                                <label>Email <input id="cognito-email" type="email" value="buyer@example.test" maxlength="254" required></label>
+                                <label>Password <input id="cognito-password" type="password" value="Strong-demo-Password-123!" minlength="8" maxlength="256" required></label>
+                                <button class="btn primary" type="submit">Create user</button>
+                            </form>
+                            <div class="stack-form panel">
+                                <h3>Confirm and sign in</h3>
+                                <label>Username <input id="cognito-auth-username" type="text" value="buyer@example.test" maxlength="128" required></label>
+                                <label>Password <input id="cognito-auth-password" type="password" value="Strong-demo-Password-123!" maxlength="256" required></label>
+                                <div class="form-actions">
+                                    <button class="btn" data-action="cognito-confirm">Confirm user</button>
+                                    <button class="btn primary" data-action="cognito-token">Get access token</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="cognito-token-result" class="result-box muted">Access tokens remain in this page and are not saved by the dashboard.</div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>All configured AWS and application services</h2><p>Use Overview to inspect each service card and open its interactive controls.</p></div></div>
+                        <div id="phase6-raw" class="trace-empty muted">Phase 6 service configuration will appear here.</div>
+                    </div>
+                </section>
+
+                <section id="view-deployment" class="view">
+                    <div class="action-bar">
+                        <button class="btn primary" data-action="deployment-refresh">Refresh deployment status</button>
+                        <a class="btn ghost" href="https://github.com/floci-io/floci/blob/main/docs/services/eks.md" target="_blank" rel="noopener">Floci EKS notes ↗</a>
+                    </div>
+                    <div class="stats-grid" id="deployment-stats"></div>
+                    <div class="split-grid">
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Floci ECR image</h2><p>Image tag and digest currently available in the local registry.</p></div><span id="deployment-ecr-state" class="status-chip neutral">loading</span></div>
+                            <div id="deployment-ecr" class="probe-box muted">Loading ECR repository…</div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head"><div><h2>Floci EKS cluster</h2><p>Cluster endpoint and active state reported by the Floci EKS API.</p></div><span id="deployment-eks-state" class="status-chip neutral">loading</span></div>
+                            <div id="deployment-eks" class="probe-box muted">Loading EKS cluster…</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Helm release rollout</h2><p>Live Kubernetes deployment replicas and image references from this namespace.</p></div><span id="deployment-k8s-state" class="status-chip neutral">loading</span></div>
+                        <div id="deployment-k8s" class="table-wrap">Loading Kubernetes deployments…</div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><div><h2>Deployment process</h2><p>The status below is derived from ECR, EKS, and Kubernetes rollout state.</p></div></div>
+                        <div id="deployment-process" class="steps-list"></div>
+                        <details class="raw-panel" style="margin-top:12px"><summary>Local deployment commands</summary><pre class="json">bash scripts/deploy-floci-eks.sh
+kubectl -n dev get deployments,pods
+kubectl -n dev port-forward service/flashsale-api 8080:8080</pre></details>
                     </div>
                 </section>
 

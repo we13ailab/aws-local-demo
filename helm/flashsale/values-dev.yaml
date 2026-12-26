@@ -1,0 +1,27 @@
+# Local Floci EKS exercise. This intentionally uses the local Spring profile.
+profile: local
+aws:
+  region: us-east-1
+  endpoint: http://floci:4566
+  publicEndpoint: http://localhost:4566
+  accountId: "000000000000"
+  accessKey: test
+  secretKey: test
+
+platform:
+  provisionResources: true
+  loadSecretsOnStartup: true
+  rdsManaged: true
+  rdsMasterUsername: root
+
+messaging:
+  enabled: true
+  provisionResources: true
+  expiryEnabled: true
+  phase6ProvisionResources: true
+  cognitoEnabled: true
+
+deploymentDashboard:
+  enabled: true
+  clusterName: flashsale-local
+  ecrRepository: flashsale/api

@@ -1,6 +1,6 @@
 # Amazon EKS
 
-**Phase 7.** Use Floci's real EKS mode, which starts a k3s cluster. Deploy API and workers as separate workloads, then create `dev`, `qa`, and `prod` namespaces. Each namespace gets its own Helm release and profile settings. For local resource limits, run one environment at a time if necessary while preserving all three namespace definitions.
+**Phase 7 — local EKS deployment implemented.** `scripts/deploy-floci-eks.sh` creates or reuses `flashsale-local` in Floci real EKS mode, which starts a k3s cluster. Helm deploys separate API and background worker workloads into the `dev` namespace. The dashboard reads the Floci EKS cluster state and namespaced Kubernetes deployment status using a read-only Role. QA and prod values files are included for cloud deployments; they are not deployed by the local script.
 
 **Isolated Floci check:**
 
@@ -17,4 +17,4 @@ kubectl create namespace prod
 kubectl get namespaces
 ```
 
-The role and networking inputs will be provisioned by a script; they are shown here to expose the EKS call. The actual AWS cluster will use real VPC subnets, security groups, access entries, and workload identity. [Floci EKS](https://github.com/floci-io/floci/blob/main/docs/services/eks.md)
+For the complete local workflow, run `bash scripts/deploy-floci-eks.sh`; it also builds and pushes the image, creates the runtime Secret, installs the Helm chart, waits for API and worker rollouts, and leaves a port-forward on `http://localhost:18080/dashboard`. The script creates a dedicated Floci IAM access key because EKS rejects the public `test/test` key, and stores it with owner-only permissions in ignored `.local/floci-eks-credentials.json`. `kubectl -n dev get deployments,pods` shows the rollout. AWS still needs real VPC subnets, security groups, access entries, and workload identity. [Floci EKS](https://github.com/floci-io/floci/blob/main/docs/services/eks.md)

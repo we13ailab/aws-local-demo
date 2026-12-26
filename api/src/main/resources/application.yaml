@@ -87,6 +87,12 @@ app:
     cloud-watch:
       log-group: ${CLOUDWATCH_LOG_GROUP:/flashsale/api}
       log-stream: ${CLOUDWATCH_LOG_STREAM:api-local}
+  phase7:
+    dashboard-enabled: ${PHASE7_DASHBOARD_ENABLED:false}
+    cluster-name: ${EKS_CLUSTER_NAME:flashsale-local}
+    namespace: ${K8S_NAMESPACE:default}
+    release-name: ${HELM_RELEASE_NAME:flashsale}
+    ecr-repository: ${ECR_REPOSITORY:flashsale/api}
   messaging:
     enabled: ${MESSAGING_ENABLED:true}
     scheduling-enabled: ${MESSAGING_SCHEDULING_ENABLED:true}
@@ -227,6 +233,20 @@ resilience4j:
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
       cloudwatchlogs:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      ecr:
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      eks:
         sliding-window-size: 20
         minimum-number-of-calls: 5
         failure-rate-threshold: 50

@@ -2,7 +2,7 @@
 
 There are two local inspection tools:
 
-1. **Application demo dashboard** at `http://localhost:8080/dashboard` (mapped only in the `local` profile).
+1. **Application demo dashboard** at `http://localhost:8080/dashboard` when running the Compose API, or `http://localhost:18080/dashboard` after the local EKS deployment script starts its port-forward (mapped only in the `local` profile).
 2. **Floci console** at `http://localhost:4566/_floci/ui` for raw emulator resources.
 
 ## Application demo dashboard
@@ -16,9 +16,14 @@ The dashboard is a self-contained static SPA served from `api/src/main/resources
 - **DynamoDB:** table description, recent scanned items, query by order ID, and direct `PutItem` probe.
 - **S3:** object listing with presigned download links, probe upload, and order invoice creation.
 - **SES:** verified identities, captured inbox from `/_aws/ses`, and test email form.
+- **Security & Platform:** MySQL/Flyway and Redis summaries, Floci RDS state, Secrets Manager, SSM, KMS, IAM/STS, and probes.
+- **Events & Identity:** EventBridge expiry rule and queue, manual expiry tick, local Cognito user signup/confirmation/token issuance, and CloudWatch Logs probe.
+- **ECR · EKS · Helm:** current image tag and digest, cluster state, API and worker replica readiness, and a derived step-by-step deployment status.
 - **Behind the scenes:** live activity rail showing AWS calls, worker processing, outbox publishes, probe results, and circuit-breaker fallbacks with expandable payload details.
 
 All dashboard APIs are `@Profile("local")` controllers; `prod` does not map the dashboard or `/dev/**`. Local demo credentials live only in the `local` profile and `compose.yaml`.
+
+The Phase 7 deployment page reads ECR/EKS metadata through the local AWS endpoint and reads Kubernetes deployments with a namespaced read-only service account. Run `scripts/deploy-floci-eks.sh` from the host to build and push the image, create or reuse the cluster, install the Helm API and worker release, and check rollout health. As of 2026-12-26, the local cluster is active and both workloads are ready at 1/1 replicas. The Overview includes 19 cards covering services implemented through Phase 7.
 
 ## Postman
 

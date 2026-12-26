@@ -9,10 +9,10 @@ docker compose exec mysql mysql -u app -papp -D flashsale -e 'SELECT 1;'
 docker compose exec mysql mysql -u app -papp -D flashsale -e 'SHOW TABLES;'
 ```
 
-**Planned API check:**
+**Local RDS status check:**
 
 ```bash
-curl -fsS -X POST http://localhost:8080/dev/probes/mysql
+curl -fsS http://localhost:18080/dev/probes/rds | jq
 ```
 
-The probe is for a later phase. For the implemented MySQL-backed product and order APIs, follow the [Phase 0–1 walkthrough](../phase-01.md). The actual container credentials are local demo values, not production secrets.
+The local EKS profile uses Floci RDS MySQL as the application database. For product and order walkthroughs, see [Phase 0–1](../phase-01.md). Compose also provides a standalone MySQL container for API development. Container credentials are local demo values, not production secrets.

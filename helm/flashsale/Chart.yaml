@@ -1,0 +1,6 @@
+apiVersion: v2
+name: flashsale
+description: FlashSale API and background worker deployment
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,23 @@
+profile: qa
+aws:
+  region: us-east-1
+  endpoint: ""
+  publicEndpoint: ""
+  accountId: ""
+
+platform:
+  provisionResources: false
+  loadSecretsOnStartup: true
+  rdsManaged: false
+
+messaging:
+  enabled: true
+  provisionResources: false
+  expiryEnabled: true
+  phase6ProvisionResources: false
+  cognitoEnabled: true
+
+deploymentDashboard:
+  enabled: false
+  clusterName: flashsale-qa
+  ecrRepository: flashsale/api

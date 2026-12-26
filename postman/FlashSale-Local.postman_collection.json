@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "FlashSale Cloud Lab API",
-    "description": "End-to-end local demo collection: products, inventory, idempotent orders, fulfillment timeline/invoice endpoints, local diagnostics, and dashboard backend APIs.\n\nStart stack with `docker compose up --build -d`, then import `postman/FlashSale-Local.postman_environment.json` and select it. The `local` Spring profile enables `/dev/probes/**` and `/dev/dashboard/**`; `prod` does not map them.\n\nRun the collection with the Collection Runner in order. Tests capture `productId`, `orderId`, `sqsProbeId`, and `snsEventId` into the environment for later requests.",
+    "description": "End-to-end local demo collection: products, inventory, idempotent orders, fulfillment timeline/invoice endpoints, local diagnostics, and dashboard backend APIs.\n\nStart stack with `docker compose up --build -d`, then import `postman/FlashSale-Local.postman_environment.json` and select it. The `local` Spring profile enables `/dev/probes/**` and `/dev/dashboard/**`; `prod` does not map them.\n\nRun the collection with the Collection Runner in order. Tests capture `productId`, `orderId`, `sqsProbeId`, and `snsEventId` into the environment for later requests.\n\nPhase 6 diagnostics expose reservation expiry, local Cognito signup/confirmation/token issuance, and CloudWatch Logs. Phase 7 deployment status includes Floci ECR, EKS, and Helm rollout.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -774,6 +774,105 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/dev/dashboard/platform"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Events, Identity & Deployment",
+      "item": [
+        {
+          "name": "Phase 6 service overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/phase6"
+          }
+        },
+        {
+          "name": "Queue reservation expiry tick",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/phase6/expiry/trigger"
+          }
+        },
+        {
+          "name": "Write CloudWatch log probe",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/probes/cloudwatch"
+          }
+        },
+        {
+          "name": "Create Cognito user",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/cognito/users",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"buyer@example.test\",\n  \"email\": \"buyer@example.test\",\n  \"password\": \"Replace-with-a-local-demo-password-123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Confirm Cognito user",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/cognito/users/confirm",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"buyer@example.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get Cognito access token",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/dev/dashboard/cognito/token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"buyer@example.test\",\n  \"password\": \"Replace-with-a-local-demo-password-123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ECR, EKS, and Helm deployment status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dev/dashboard/deployment"
           }
         }
       ]

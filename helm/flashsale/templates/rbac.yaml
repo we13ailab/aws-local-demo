@@ -1,0 +1,27 @@
+{{- if .Values.deploymentDashboard.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "flashsale.fullname" . }}-dashboard-reader
+  labels:
+    {{- include "flashsale.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "flashsale.fullname" . }}-dashboard-reader
+  labels:
+    {{- include "flashsale.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "flashsale.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "flashsale.fullname" . }}-dashboard-reader
+{{- end }}

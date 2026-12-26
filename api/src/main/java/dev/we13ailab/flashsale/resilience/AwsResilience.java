@@ -80,6 +80,8 @@ public class AwsResilience {
             case "eventbridge" -> "eventbridge";
             case "cognito" -> "cognito";
             case "cloudwatchlogs" -> "cloudwatchlogs";
+            case "ecr" -> "ecr";
+            case "eks" -> "eks";
             default -> breaker;
         };
     }

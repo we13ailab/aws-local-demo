@@ -1,0 +1,130 @@
+{{- $root := . }}
+{{- range $component := list "api" "worker" }}
+{{- $workload := index $root.Values $component }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "flashsale.fullname" $root }}-{{ $component }}
+  labels:
+    {{- include "flashsale.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+  annotations:
+    meta.helm.sh/release-name: {{ $root.Release.Name | quote }}
+    meta.helm.sh/release-namespace: {{ $root.Release.Namespace | quote }}
+spec:
+  replicas: {{ $workload.replicas }}
+  selector:
+    matchLabels:
+      {{- include "flashsale.selectorLabels" $root | nindent 6 }}
+      app.kubernetes.io/component: {{ $component }}
+  template:
+    metadata:
+      labels:
+        {{- include "flashsale.selectorLabels" $root | nindent 8 }}
+        app.kubernetes.io/component: {{ $component }}
+    spec:
+      serviceAccountName: {{ include "flashsale.serviceAccountName" $root }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: flashsale-{{ $component }}
+          image: "{{ $root.Values.image.repository }}:{{ $root.Values.image.tag }}"
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - secretRef:
+                name: {{ $root.Values.runtimeSecretName }}
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: {{ $root.Values.profile | quote }}
+            - name: AWS_REGION
+              value: {{ $root.Values.aws.region | quote }}
+            - name: AWS_ENDPOINT_URL
+              value: {{ $root.Values.aws.endpoint | quote }}
+            - name: AWS_PUBLIC_ENDPOINT_URL
+              value: {{ $root.Values.aws.publicEndpoint | quote }}
+            - name: AWS_ACCOUNT_ID
+              value: {{ $root.Values.aws.accountId | quote }}
+            {{- if $root.Values.aws.accessKey }}
+            - name: AWS_ACCESS_KEY_ID
+              value: {{ $root.Values.aws.accessKey | quote }}
+            - name: AWS_SECRET_ACCESS_KEY
+              value: {{ $root.Values.aws.secretKey | quote }}
+            {{- end }}
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: PLATFORM_PROVISION_RESOURCES
+              value: {{ $root.Values.platform.provisionResources | quote }}
+            - name: PLATFORM_LOAD_SECRETS_ON_STARTUP
+              value: {{ $root.Values.platform.loadSecretsOnStartup | quote }}
+            - name: RDS_MANAGED
+              value: {{ $root.Values.platform.rdsManaged | quote }}
+            - name: RDS_MASTER_USERNAME
+              value: {{ $root.Values.platform.rdsMasterUsername | quote }}
+            - name: RDS_MASTER_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $root.Values.runtimeSecretName }}
+                  key: {{ $root.Values.platform.rdsMasterPasswordSecretKey }}
+            - name: MESSAGING_ENABLED
+              value: {{ $root.Values.messaging.enabled | quote }}
+            - name: MESSAGING_PROVISION_RESOURCES
+              value: {{ $root.Values.messaging.provisionResources | quote }}
+            - name: MESSAGING_SCHEDULING_ENABLED
+              value: {{ eq $component "worker" | quote }}
+            - name: PHASE6_PROVISION_RESOURCES
+              value: {{ $root.Values.messaging.phase6ProvisionResources | quote }}
+            - name: RESERVATION_EXPIRY_ENABLED
+              value: {{ $root.Values.messaging.expiryEnabled | quote }}
+            - name: COGNITO_ENABLED
+              value: {{ $root.Values.messaging.cognitoEnabled | quote }}
+            - name: PHASE7_DASHBOARD_ENABLED
+              value: {{ and $root.Values.deploymentDashboard.enabled (eq $component "api") | quote }}
+            - name: EKS_CLUSTER_NAME
+              value: {{ $root.Values.deploymentDashboard.clusterName | quote }}
+            - name: K8S_NAMESPACE
+              value: {{ $root.Release.Namespace | quote }}
+            - name: HELM_RELEASE_NAME
+              value: {{ $root.Release.Name | quote }}
+            - name: ECR_REPOSITORY
+              value: {{ $root.Values.deploymentDashboard.ecrRepository | quote }}
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+              value: health,info,metrics,prometheus
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            failureThreshold: {{ $root.Values.startupProbe.failureThreshold }}
+            periodSeconds: {{ $root.Values.startupProbe.periodSeconds }}
+            timeoutSeconds: {{ $root.Values.startupProbe.timeoutSeconds }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml $root.Values.resources | nindent 12 }}
+---
+{{- end }}

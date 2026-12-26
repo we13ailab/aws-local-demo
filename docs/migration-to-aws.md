@@ -1,13 +1,13 @@
 # Migration from local Floci to AWS
 
-**Final phase (Phase 9).** Create a dedicated `release/aws-migration` branch after the local end-to-end flow and Helm deployment pass. This runbook is the review checklist for that branch. It will be updated with exact generated resource names and CI commands once the application exists.
+**Final phase (Phase 9).** Create a dedicated `release/aws-migration` branch after the local end-to-end flow and Helm deployment pass. This runbook is the review checklist for that branch. The local application and Phase 7 Helm deployment now exist; update this runbook with reviewed AWS resource names and CI commands as that migration work is implemented.
 
 ```bash
 git switch -c release/aws-migration
 git status --short
 ```
 
-The branch command is **planned**, not run now. The repository contains the Phase 0–1 application implementation and passing local checks; later phases still need to add the AWS service integrations, infrastructure, and CI described below.
+The branch command remains **planned**. The repository contains local implementations through Phase 7, including Floci service integration, ECR image publishing, Floci EKS, Helm deployment, and interactive rollout visibility. The AWS infrastructure, CI publication, workload identity, and real AWS checks described below remain migration work. See the [project status](project-status.md) for current verification results.
 
 ## Is it only configuration changes?
 
@@ -51,4 +51,4 @@ helm test flashsale -n dev --logs
 ./scripts/e2e.sh --profile dev
 ```
 
-The implementation will add infrastructure code, a CI workflow, and environment-specific smoke scripts before running the `qa` and `prod` equivalents. Promotion to production will be an explicit release step, with the infrastructure plan, image digest, migration status, and rollback command recorded in the branch's review.
+The local Phase 7 path is `scripts/deploy-floci-eks.sh`. AWS infrastructure code, a CI workflow, and environment-specific smoke scripts are still needed before running the QA and prod equivalents. Promotion to production will be an explicit release step, with the infrastructure plan, image digest, migration status, and rollback command recorded in the branch's review.

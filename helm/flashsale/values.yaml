@@ -1,0 +1,55 @@
+image:
+  repository: flashsale/api
+  tag: latest
+  pullPolicy: IfNotPresent
+
+profile: dev
+aws:
+  region: us-east-1
+  endpoint: ""
+  publicEndpoint: ""
+  accountId: "000000000000"
+  accessKey: ""
+  secretKey: ""
+
+runtimeSecretName: flashsale-runtime
+service:
+  type: ClusterIP
+  port: 8080
+
+platform:
+  provisionResources: false
+  loadSecretsOnStartup: true
+  rdsManaged: false
+  rdsMasterUsername: ""
+  rdsMasterPasswordSecretKey: RDS_MASTER_USER_PASSWORD
+
+messaging:
+  enabled: true
+  provisionResources: false
+  expiryEnabled: true
+  phase6ProvisionResources: false
+  cognitoEnabled: true
+
+deploymentDashboard:
+  enabled: false
+  clusterName: flashsale-local
+  ecrRepository: flashsale/api
+
+api:
+  replicas: 1
+worker:
+  replicas: 1
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    cpu: "1"
+    memory: 1536Mi
+
+startupProbe:
+  failureThreshold: 90
+  periodSeconds: 10
+  timeoutSeconds: 3
