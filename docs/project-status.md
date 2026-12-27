@@ -9,7 +9,7 @@ Phases 0–8 are implemented for the local workflow. A framework-free `commerce-
 - **Reference branch:** `flashsale-current-reference` preserves the flash-sale state before commerce generalization.
 - **Implementation branch:** `commerce-platform` contains this reusable-commerce work. Both branches are on GitHub; the local checkout metadata is read-only in the current environment.
 - **Checkout rules:** `standard` allows normal checkout. `flash-sale` applies the configured campaign time window and per-request quantity cap. Existing idempotent orders are resolved before campaign checks.
-- **End-to-end journey:** The Phase 8 journey script previously passed twice on isolated Compose projects. It was not rerun in this session because the sandbox cannot access the Docker socket.
+- **End-to-end journey:** The Phase 8 journey script previously passed twice on isolated Compose projects. The clean Maven run below also passed the Docker-backed MySQL concurrency and Floci integration tests with no skips.
 - **AWS:** Real AWS infrastructure, workload identity, and `dev`/`qa`/`prod` deployments remain Phase 9 work.
 
 ## Phase status
@@ -50,11 +50,11 @@ Run `bash scripts/deploy-floci-eks.sh` to build and push the image, create or re
 
 ## Verification
 
-The following checks passed on 2026-12-27:
+The following checks passed on 2026-12-27. The clean Maven run was performed in a Docker-enabled environment:
 
 ```text
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
-  BUILD SUCCESS — 35 tests, 0 failures, 0 errors, 15 skipped
+  BUILD SUCCESS — 35 tests, 0 failures, 0 errors, 0 skipped
 
 bash scripts/verify-local-journey.sh (previous local run; not rerun in this sandbox)
 docker compose config -q
@@ -64,7 +64,7 @@ helm lint helm/flashsale -f helm/flashsale/values-dev.yaml
 git diff --check
 ```
 
-The Maven run passed all available non-container tests. Fifteen Testcontainers tests were skipped because the sandbox could not connect to `/var/run/docker.sock`; MySQL concurrency and Floci integration therefore need a Docker-enabled run. `docker compose config -q` passed. Earlier Phase 7 live checks confirmed Grafana health, provisioned data sources, scrape targets, and log and trace queries.
+The clean Maven run passed all 35 tests, including MySQL concurrency and Floci integration. `docker compose config -q` passed. Earlier Phase 7 live checks confirmed Grafana health, provisioned data sources, scrape targets, and log and trace queries.
 
 ## Remaining work and limits
 
