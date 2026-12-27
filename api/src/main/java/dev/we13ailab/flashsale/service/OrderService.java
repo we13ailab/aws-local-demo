@@ -1,11 +1,15 @@
 package dev.we13ailab.flashsale.service;
 
 import dev.we13ailab.flashsale.cache.ReservationLease;
+import dev.we13ailab.commerce.checkout.CheckoutCommand;
+import dev.we13ailab.commerce.checkout.CheckoutPolicy;
+import dev.we13ailab.commerce.checkout.CheckoutRejectedException;
 import dev.we13ailab.flashsale.entity.OrderEntity;
 import dev.we13ailab.flashsale.exception.ApiException;
 import dev.we13ailab.flashsale.model.Order;
 import dev.we13ailab.flashsale.ratelimit.OrderRateLimiter;
 import dev.we13ailab.flashsale.repository.OrderRepository;
+import dev.we13ailab.flashsale.web.CheckoutPolicyErrorMapper;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
@@ -24,6 +28,7 @@ public class OrderService {
     private final AsyncOrderAuditLogger audit;
     private final OrderRateLimiter rateLimiter;
     private final ReservationLease reservationLease;
+    private final CheckoutPolicy checkoutPolicy;
     private final ObservationRegistry observations;
     private final Counter createdCounter;
     private final Counter reusedCounter;
@@ -32,13 +37,15 @@ public class OrderService {
 
     public OrderService(OrderRepository orders, OrderTransactionService transactions,
                         AsyncOrderAuditLogger audit, OrderRateLimiter rateLimiter,
-                        ReservationLease reservationLease, ObservationRegistry observations,
+                        ReservationLease reservationLease, CheckoutPolicy checkoutPolicy,
+                        ObservationRegistry observations,
                         MeterRegistry meters) {
         this.orders = orders;
         this.transactions = transactions;
         this.audit = audit;
         this.rateLimiter = rateLimiter;
         this.reservationLease = reservationLease;
+        this.checkoutPolicy = checkoutPolicy;
         this.observations = observations;
         this.createdCounter = Counter.builder("flashsale.orders").tag("outcome", "created").register(meters);
         this.reusedCounter = Counter.builder("flashsale.orders").tag("outcome", "reused").register(meters);
@@ -57,6 +64,11 @@ public class OrderService {
         if (previous != null) {
             reusedCounter.increment();
             return existingResult(previous, productId, quantity);
+        }
+        try {
+            checkoutPolicy.validate(new CheckoutCommand(customerId, productId, quantity));
+        } catch (CheckoutRejectedException rejection) {
+            throw CheckoutPolicyErrorMapper.toApiException(rejection);
         }
         try {
             Order created = transactions.create(customerId, productId, quantity, key);

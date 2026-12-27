@@ -19,6 +19,7 @@ A customer uses the public API to browse products, place orders, and retrieve th
 | Component | Responsibility |
 | --- | --- |
 | Spring Boot API | Serves catalog, inventory, checkout, and fulfillment routes. Spring MVC maps HTTP requests to application services, Actuator exposes health and metrics, and the local profile exposes Swagger and the inspection dashboard. |
+| `commerce-core` | Framework-free Java module containing the checkout command, policy contract, standard policy, and neutral rejection types. The API module supplies the flash-sale policy and maps rule failures to HTTP responses. |
 | Spring Boot worker | Uses the same container image as the API. In Helm, only the worker runs scheduled outbox publication and queue polling. It confirms orders, maintains downstream projections, sends notifications, and processes expiry ticks. |
 | MySQL and Flyway | MySQL owns stock, order states, idempotency keys, outbox events, worker receipts, and invoice references. Flyway applies versioned schema migrations before application traffic is served. |
 | Redis | Speeds up catalog reads, tracks short-lived reservation leases, and limits bursts of order requests. MySQL transactions enforce stock and order correctness. Resilience4j provides fallbacks when Redis is unavailable. |

@@ -1,16 +1,16 @@
 # Project implementation status
 
-**Status date: 2026-12-26**
+**Status date: 2026-12-27**
 
-Phases 0–8 are implemented for the local workflow. The local EKS release now includes end-to-end metrics, logs, and traces through Prometheus, Alloy, Loki, Tempo, and Grafana. Floci provides the AWS-compatible services, including a real local k3s cluster for EKS. No real AWS account or resources were used for this status check.
+Phases 0–8 are implemented for the local workflow. A framework-free `commerce-core` module now owns neutral checkout contracts and the standard policy; the Spring application supplies a flash-sale policy as its local example. The local EKS release includes metrics, logs, and traces through Prometheus, Alloy, Loki, Tempo, and Grafana. No real AWS account or resources were used for this status check.
 
 ## Pause and resume
 
-- **Working tree:** Phase 8 and the fulfillment ownership fix are local changes. The last pushed commit is `edc4539` on `origin/main`.
-- **Phase 8:** `bash scripts/verify-local-journey.sh` passed twice on separate Compose projects. The final run removed its containers, network, MySQL volume, and built API image. It used the Compose MySQL service, while the Maven suite separately verified Floci RDS.
-- **Ownership:** When Cognito is enabled, timeline reads, invoice creation, and invoice URL generation check the persisted order owner. The owner succeeded on all three routes, and another authenticated customer received HTTP 403. Maven verification passed all 28 tests.
-- **Deployment:** The last verified local EKS rollout was Phase 7. Phase 8 and the ownership fix were verified in isolated Compose and Maven. The local lab containers are stopped for the pause, with their volumes preserved.
-- **Resume here:** Review, commit, and push the local changes. Roll out the updated image to Floci EKS if the running lab should use the ownership fix. Phase 9 AWS work is pending.
+- **Reference branch:** `flashsale-current-reference` preserves the flash-sale state before commerce generalization.
+- **Implementation branch:** `commerce-platform` contains this reusable-commerce work. Both branches are on GitHub; the local checkout metadata is read-only in the current environment.
+- **Checkout rules:** `standard` allows normal checkout. `flash-sale` applies the configured campaign time window and per-request quantity cap. Existing idempotent orders are resolved before campaign checks.
+- **End-to-end journey:** The Phase 8 journey script previously passed twice on isolated Compose projects. It was not rerun in this session because the sandbox cannot access the Docker socket.
+- **AWS:** Real AWS infrastructure, workload identity, and `dev`/`qa`/`prod` deployments remain Phase 9 work.
 
 ## Phase status
 
@@ -27,6 +27,7 @@ Phases 0–8 are implemented for the local workflow. The local EKS release now i
 | 7 observability | Deployed and checked locally | Prometheus reports API and worker scrape targets up; Alloy ships namespace-scoped pod logs to Loki; OpenTelemetry traces are searchable in Tempo; Grafana provisions business, service, and logs/traces dashboards. |
 | 8 | Complete locally | An isolated Compose command verifies authenticated checkout, idempotency, stock protection, scheduled fulfillment, DynamoDB timeline, SES capture, S3 invoice download, ownership, and cancellation. |
 | 9 | Remaining | Provision and validate real AWS `dev`, `qa`, and `prod`; create the migration branch and complete the AWS cutover runbook. |
+| Commerce core | Implemented on `commerce-platform` | Framework-free checkout contract and standard policy; flash-sale-specific time and quantity rules are an application policy. Multi-item orders and campaign-wide limits remain future model work. |
 
 ## Last verified local EKS deployment
 
@@ -49,21 +50,21 @@ Run `bash scripts/deploy-floci-eks.sh` to build and push the image, create or re
 
 ## Verification
 
-The following checks passed on 2026-12-26:
+The following checks passed on 2026-12-27:
 
 ```text
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
-  BUILD SUCCESS — 28 tests, 0 failures, 0 errors, 0 skipped
+  BUILD SUCCESS — 35 tests, 0 failures, 0 errors, 15 skipped
 
+bash scripts/verify-local-journey.sh (previous local run; not rerun in this sandbox)
 docker compose config -q
-bash scripts/verify-local-journey.sh
 bash -n scripts/deploy-floci-eks.sh
 node --check api/src/main/resources/dashboard/app.js
 helm lint helm/flashsale -f helm/flashsale/values-dev.yaml
 git diff --check
 ```
 
-Rendered Helm telemetry YAML and dashboard JSON parsed successfully. The Phase 7 live checks confirmed Grafana health, all three provisioned data sources, both Prometheus scrape targets up, Loki and Tempo ready, and log and trace data returned. The test databases and local lab containers were stopped for the pause.
+The Maven run passed all available non-container tests. Fifteen Testcontainers tests were skipped because the sandbox could not connect to `/var/run/docker.sock`; MySQL concurrency and Floci integration therefore need a Docker-enabled run. `docker compose config -q` passed. Earlier Phase 7 live checks confirmed Grafana health, provisioned data sources, scrape targets, and log and trace queries.
 
 ## Remaining work and limits
 

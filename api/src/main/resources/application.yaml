@@ -25,6 +25,12 @@ spring:
   flyway:
     enabled: true
 app:
+  commerce:
+    checkout-policy: ${COMMERCE_CHECKOUT_POLICY:standard}
+    flash-sale:
+      max-quantity-per-order: ${FLASH_SALE_MAX_QUANTITY_PER_ORDER:10}
+      starts-at: ${FLASH_SALE_STARTS_AT:}
+      ends-at: ${FLASH_SALE_ENDS_AT:}
   redis:
     enabled: ${REDIS_ENABLED:true}
     product-ttl: ${PRODUCT_CACHE_TTL:5m}

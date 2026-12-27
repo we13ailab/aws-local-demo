@@ -11,6 +11,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
 app:
+  commerce:
+    checkout-policy: ${COMMERCE_CHECKOUT_POLICY:flash-sale}
   aws:
     endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
     public-endpoint: ${AWS_PUBLIC_ENDPOINT_URL:http://localhost:4566}

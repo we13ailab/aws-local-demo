@@ -8,9 +8,10 @@ Follow the mandatory [technical requirements](../tech-requirements.md) for all c
 
 ```bash
 java -version
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api spring-boot:run
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am package
+SPRING_PROFILES_ACTIVE=local java -jar api/target/api-0.1.0-SNAPSHOT.jar
 curl -fsS http://localhost:8080/actuator/health
 curl -fsS http://localhost:8080/v3/api-docs
 ```
 
-Start MySQL first, or use `docker compose up --build -d` from the repository root. [Spring Boot 4 reference](https://docs.spring.io/spring-boot/4.0/)
+Start MySQL, Redis, and Floci first, or use `docker compose up --build -d` from the repository root. The Docker build includes the `commerce-core` Maven module. [Spring Boot 4 reference](https://docs.spring.io/spring-boot/4.0/)

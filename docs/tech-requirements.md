@@ -43,6 +43,7 @@ This document is mandatory for everyone—including coding agents—making chang
 ## 4. OOP, SOLID, and architecture
 
 - Package responsibilities are explicit:
+  - `commerce-core` — framework-free, use-case-neutral commerce contracts and domain policies; it must not depend on Spring, AWS SDKs, persistence, or the flash-sale example.
   - `controller` — HTTP boundary and request validation only.
   - `service` — use cases, orchestration, idempotency, metrics, and transaction boundaries.
   - `transaction`/transactional service beans — a single atomic unit of work.

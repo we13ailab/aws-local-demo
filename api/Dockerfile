@@ -1,6 +1,8 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml ./
+COPY commerce-core/pom.xml commerce-core/pom.xml
+COPY commerce-core/src commerce-core/src
 COPY api/pom.xml api/pom.xml
 COPY api/src api/src
 RUN mvn -B -pl api -am -DskipTests package

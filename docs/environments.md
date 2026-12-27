@@ -16,6 +16,8 @@ The local deployment script creates the `dev` namespace and installs one Helm re
 | Setting | Local | AWS |
 | --- | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | `local` | `dev`, `qa`, or `prod` |
+| Checkout policy | `COMMERCE_CHECKOUT_POLICY=flash-sale` by default | `standard` by default; set `flash-sale` to enable campaign limits |
+| Flash-sale rules | `FLASH_SALE_MAX_QUANTITY_PER_ORDER`, optional `FLASH_SALE_STARTS_AT` and `FLASH_SALE_ENDS_AT` | same variables when a campaign policy is selected |
 | `AWS_REGION` | `us-east-1` | deployment region |
 | `AWS_ENDPOINT_URL` | `http://floci:4566` inside Compose | unset |
 | `AWS_PUBLIC_ENDPOINT_URL` | `http://localhost:4566` in Compose/local | unset; uses real S3 endpoint |
@@ -32,6 +34,8 @@ The local deployment script creates the `dev` namespace and installs one Helm re
 | Secrets | local demo values in Floci | Secrets Manager |
 
 `application.yaml` contains shared settings and requires `JDBC_URL`, `DB_USER`, and `DB_PASSWORD` from the environment in AWS profiles. `application-local.yaml`, `application-dev.yaml`, `application-qa.yaml`, and `application-prod.yaml` contain only non-secret differences. `local` provides demo database fallback values, enables Swagger/OpenAPI, exposes Actuator `health,info,metrics,prometheus`, maps `/dev/**` diagnostics and `/dashboard`, defaults the AWS endpoint and demo credentials to Floci, enables startup resource provisioning, and schedules outbox/worker polling and reservation expiry. `dev`/`qa` use the AWS SDK default credential/endpoint chain, require Cognito pool and client identifiers when authentication is enabled, enable Swagger/OpenAPI, and expose only `health,info`; `prod` disables Swagger/OpenAPI and Prometheus metrics, exposes only `health`, and does not map `/dev/**` or `/dashboard`. Helm sets the active profile and resource identifiers. The AWS SDK should use its default credential chain in AWS and an endpoint override only for `local`.
+
+Checkout uses the framework-free `commerce-core` module. The standard policy is the shared default. The local profile selects the flash-sale policy; the maximum quantity applies to one request, and optional campaign timestamps use an inclusive start and exclusive end. The order HTTP payload remains one product per order.
 
 ## Local EKS checks
 
