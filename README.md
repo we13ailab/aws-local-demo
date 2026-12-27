@@ -6,7 +6,7 @@ Start with the [phase plan](docs/README.md) and the mandatory [technical require
 
 ## Current implementation
 
-Phases 0–6 are implemented for the local workflow. The application provides a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service, uses an idempotency key, and writes an `order.placed` outbox row in the same MySQL transaction. The application enables virtual threads and uses `@Async` only for non-critical post-commit audit logging. Redis provides product caching, reservation leases, and order rate limiting behind Resilience4j circuit breakers; MySQL remains authoritative.
+Phases 0–8 are implemented for the local workflow. The application provides a Spring Boot API, Spring Data JPA entities and repositories, Flyway schema, MySQL and Redis containers, Floci, Swagger UI, and product, inventory, and order endpoints. Order creation reserves stock in a declarative `@Transactional` service, uses an idempotency key, and writes an `order.placed` outbox row in the same MySQL transaction. The application enables virtual threads and uses `@Async` only for non-critical post-commit audit logging. Redis provides product caching, reservation leases, and order rate limiting behind Resilience4j circuit breakers; MySQL remains authoritative.
 
 Phase 3 adds outbox publishing to SQS `order-work`, an order worker that confirms `PLACED` orders with pessimistic locking and idempotent worker receipts, a dead-letter queue, probes, and DLQ redrive. Phase 4 adds SNS `order.status.changed` fanout to independent timeline and notification queues, a DynamoDB order timeline projection, SES status emails, and S3 invoice JSON with short-lived presigned URLs. Phase 5 provisions Floci RDS and platform security services. Phase 6 expires stale reservations through EventBridge and protects order APIs with Cognito JWT validation and customer ownership checks. Local CloudWatch Logs probes and AWS SDK v2 circuit breakers are included.
 
@@ -66,15 +66,16 @@ docker compose ps
 
 The Floci console starts on demand and needs Docker socket access. The local dashboards are intended for local inspection; CLI and HTTP checks remain reproducible.
 
-Check the API and run the smoke flow:
+Check the running API:
 
 ```bash
 curl -fsS http://localhost:8080/actuator/health
 curl -fsS http://localhost:8080/v3/api-docs | jq -r '.openapi, (.paths | length)'
 curl -fsS -o /dev/null -w "dashboard HTTP %{http_code}\n" http://localhost:8080/dashboard
 curl -fsS -o /dev/null -w "swagger HTTP %{http_code}\n" http://localhost:8080/swagger-ui.html
-bash scripts/smoke-api.sh
 ```
+
+For automated checkout and fulfillment, use the [Phase 8 local end-to-end check](#phase-8-local-end-to-end-check).
 
 Run the one-click order journey from the dashboard, or via API:
 
@@ -100,6 +101,16 @@ The interactive dashboard and `/dev/**` endpoints are mapped only when the `loca
 - `prod` also requires explicit database and Cognito configuration, uses the AWS SDK default credential/endpoint chain, disables Swagger/OpenAPI and Prometheus metrics, exposes only the health endpoint, and does not map `/dev/**` or `/dashboard`.
 
 No database credentials are baked into the shared configuration outside the `local` profile. Local demo credentials in `compose.yaml` are for development only.
+
+## Phase 8 local end-to-end check
+
+From a clean checkout, run the complete journey with Docker Compose v2.24.4 or later, Bash, curl, and jq. The script uses a local Compose override to assign temporary ports. [Docker Compose override documentation](https://docs.docker.com/reference/compose-file/merge/)
+
+```bash
+bash scripts/verify-local-journey.sh
+```
+
+The command builds the API and starts a temporary Compose project with MySQL, Redis, and Floci. It creates two Cognito users, checks checkout and replay, lets the scheduled workers confirm the order, and verifies the DynamoDB timeline, captured SES email, and downloaded S3 invoice. It also checks cross-customer access, oversell protection, and stock restoration after cancellation. It uses temporary loopback ports and removes its own containers, network, volumes, and built API image on exit.
 
 ## Tests
 

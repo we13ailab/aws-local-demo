@@ -2,14 +2,12 @@ package dev.we13ailab.flashsale.service;
 
 import dev.we13ailab.flashsale.config.MessagingProperties;
 import dev.we13ailab.flashsale.demo.DemoActivityRecorder;
-import dev.we13ailab.flashsale.entity.OrderEntity;
 import dev.we13ailab.flashsale.entity.OrderInvoiceEntity;
 import dev.we13ailab.flashsale.exception.ApiException;
 import dev.we13ailab.flashsale.model.Order;
 import dev.we13ailab.flashsale.model.OrderInvoice;
 import dev.we13ailab.flashsale.model.OrderInvoiceUrl;
 import dev.we13ailab.flashsale.repository.OrderInvoiceRepository;
-import dev.we13ailab.flashsale.repository.OrderRepository;
 import dev.we13ailab.flashsale.storage.S3DocumentStorage;
 import java.time.Instant;
 import org.springframework.http.HttpStatus;
@@ -19,14 +17,14 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class InvoiceService {
-    private final OrderRepository orders;
+    private final OrderService orders;
     private final OrderInvoiceRepository invoices;
     private final S3DocumentStorage storage;
     private final MessagingProperties props;
     private final ObjectMapper json;
     private final DemoActivityRecorder activity;
 
-    public InvoiceService(OrderRepository orders, OrderInvoiceRepository invoices,
+    public InvoiceService(OrderService orders, OrderInvoiceRepository invoices,
                           S3DocumentStorage storage, MessagingProperties props, ObjectMapper json,
                           DemoActivityRecorder activity) {
         this.orders = orders;
@@ -39,14 +37,21 @@ public class InvoiceService {
 
     @Transactional
     public OrderInvoice create(String orderId) {
+        return storeInvoice(orders.get(orderId));
+    }
+
+    @Transactional
+    public OrderInvoice createForCustomer(String orderId, String customerId) {
+        return storeInvoice(orders.getForCustomer(orderId, customerId));
+    }
+
+    private OrderInvoice storeInvoice(Order order) {
+        String orderId = order.id();
         String bucket = props.s3().invoicesBucket();
         var existing = invoices.findById(orderId);
         if (existing.isPresent()) {
             return existing.get().toModel(bucket);
         }
-        OrderEntity entity = orders.findById(orderId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found"));
-        Order order = entity.toModel();
         String objectKey = "invoices/" + orderId + ".json";
         InvoiceDocument document = new InvoiceDocument(order.id(), order.customerId(),
                 order.productId(), order.quantity(), order.unitPriceCents(),
@@ -63,6 +68,16 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public OrderInvoiceUrl invoiceUrl(String orderId) {
+        return signInvoice(orderId);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderInvoiceUrl invoiceUrlForCustomer(String orderId, String customerId) {
+        orders.getForCustomer(orderId, customerId);
+        return signInvoice(orderId);
+    }
+
+    private OrderInvoiceUrl signInvoice(String orderId) {
         OrderInvoiceEntity invoice = invoices.findById(orderId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Invoice not found"));
         String url = storage.presignedGetUrl(invoice.getObjectKey());

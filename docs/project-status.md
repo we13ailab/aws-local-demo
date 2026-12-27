@@ -2,7 +2,15 @@
 
 **Status date: 2026-12-26**
 
-Phases 0–7 are implemented and exercised locally. The local EKS release now includes end-to-end metrics, logs, and traces through Prometheus, Alloy, Loki, Tempo, and Grafana. Floci provides the AWS-compatible services, including a real local k3s cluster for EKS. No real AWS account or resources were used for this status check.
+Phases 0–8 are implemented for the local workflow. The local EKS release now includes end-to-end metrics, logs, and traces through Prometheus, Alloy, Loki, Tempo, and Grafana. Floci provides the AWS-compatible services, including a real local k3s cluster for EKS. No real AWS account or resources were used for this status check.
+
+## Pause and resume
+
+- **Working tree:** Phase 8 and the fulfillment ownership fix are local changes. The last pushed commit is `edc4539` on `origin/main`.
+- **Phase 8:** `bash scripts/verify-local-journey.sh` passed twice on separate Compose projects. The final run removed its containers, network, MySQL volume, and built API image. It used the Compose MySQL service, while the Maven suite separately verified Floci RDS.
+- **Ownership:** When Cognito is enabled, timeline reads, invoice creation, and invoice URL generation check the persisted order owner. The owner succeeded on all three routes, and another authenticated customer received HTTP 403. Maven verification passed all 28 tests.
+- **Deployment:** The last verified local EKS rollout was Phase 7. Phase 8 and the ownership fix were verified in isolated Compose and Maven. The local lab containers are stopped for the pause, with their volumes preserved.
+- **Resume here:** Review, commit, and push the local changes. Roll out the updated image to Floci EKS if the running lab should use the ownership fix. Phase 9 AWS work is pending.
 
 ## Phase status
 
@@ -17,10 +25,10 @@ Phases 0–7 are implemented and exercised locally. The local EKS release now in
 | 6 | Complete locally | EventBridge reservation expiry, CloudWatch Logs probe, Cognito user/token flow and dashboard controls. API Gateway remains optional. |
 | 7 | Deployed locally | Floci ECR, real Floci EKS/k3s, Helm API and worker workloads, and live dashboard deployment status. |
 | 7 observability | Deployed and checked locally | Prometheus reports API and worker scrape targets up; Alloy ships namespace-scoped pod logs to Loki; OpenTelemetry traces are searchable in Tempo; Grafana provisions business, service, and logs/traces dashboards. |
-| 8 | Remaining | Automate a clean-checkout, isolated and complete end-to-end run. Current unit, HTTP, Floci integration, and MySQL concurrency tests run under Maven verify. |
+| 8 | Complete locally | An isolated Compose command verifies authenticated checkout, idempotency, stock protection, scheduled fulfillment, DynamoDB timeline, SES capture, S3 invoice download, ownership, and cancellation. |
 | 9 | Remaining | Provision and validate real AWS `dev`, `qa`, and `prod`; create the migration branch and complete the AWS cutover runbook. |
 
-## Current local deployment
+## Last verified local EKS deployment
 
 - Dashboard: `http://localhost:18080/dashboard`
 - Deployment status API: `http://localhost:18080/dev/dashboard/deployment`
@@ -48,18 +56,18 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -pl api -am verify
   BUILD SUCCESS — 28 tests, 0 failures, 0 errors, 0 skipped
 
 docker compose config -q
+bash scripts/verify-local-journey.sh
 bash -n scripts/deploy-floci-eks.sh
 node --check api/src/main/resources/dashboard/app.js
 helm lint helm/flashsale -f helm/flashsale/values-dev.yaml
 git diff --check
 ```
 
-Rendered Helm telemetry YAML and dashboard JSON parsed successfully. Live checks confirmed Grafana health, all three provisioned data sources, both Prometheus scrape targets up, Loki and Tempo ready, and log/trace data returned. The old `phase5-rds` test containers were stopped; `flashsale-db` and required Floci, EKS, ECR, and Redis containers remain running.
+Rendered Helm telemetry YAML and dashboard JSON parsed successfully. The Phase 7 live checks confirmed Grafana health, all three provisioned data sources, both Prometheus scrape targets up, Loki and Tempo ready, and log and trace data returned. The test databases and local lab containers were stopped for the pause.
 
 ## Remaining work and limits
 
 - AWS ECR/EKS IAM, VPC/subnets, security groups, workload identity, managed secrets, ingress, and real image-pull behavior are not validated against AWS.
 - QA and prod Helm values exist but have not been deployed.
 - Local telemetry data is ephemeral; the observability pod uses `emptyDir`. AWS managed-service metrics and durable production telemetry still need an AWS-specific rollout.
-- The full clean-checkout order journey is not yet an automated Phase 8 command.
 - Phase 9 AWS provisioning, CI image publishing, migration, and production cutover remain future work.

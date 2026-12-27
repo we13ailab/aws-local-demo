@@ -53,19 +53,24 @@ else Notification branch
   Notify -> NQ : Delete after successful processing
 end
 
+note over Client,API
+  Cognito-enabled fulfillment requests require an owner bearer token.
+  Another customer receives HTTP 403 before artifact access.
+end note
+
 Client -> API : GET /api/orders/{id}/timeline
-API -> DB : Check that order exists
+API -> DB : Load order and check JWT subject
 API -> DDB : Query timeline by order ID
 API --> Client : 200 status entries
 Client -> API : POST /api/orders/{id}/invoice
-API -> DB : Look up invoice metadata and order
+API -> DB : Load order and check JWT subject, then look up invoice
 opt Invoice does not exist
   API -> S3 : Upload invoice JSON
   API -> DB : Persist object reference
 end
 API --> Client : 201 invoice metadata and Location
 Client -> API : GET /api/orders/{id}/invoice-url
-API -> DB : Look up invoice metadata
+API -> DB : Check order ownership and look up invoice
 API --> Client : Short-lived presigned URL
 Client -> S3 : GET presigned URL
 S3 --> Client : Invoice JSON

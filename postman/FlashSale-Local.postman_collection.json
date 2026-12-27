@@ -288,6 +288,7 @@
     },
     {
       "name": "Order Fulfillment",
+      "description": "Use the access token of the customer who placed the order. Timeline and invoice requests for another customer’s order return HTTP 403.",
       "item": [
         {
           "name": "Get order timeline",

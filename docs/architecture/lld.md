@@ -21,7 +21,7 @@ The [High-Level Design](hld.md) describes the deployment and services. This docu
 | `OrderWorkConsumer` and `WorkerTransactionService` | Poll SQS, deduplicate by event ID, and lock the order before confirming it. Confirmation, the follow-up status outbox row, and the receipt commit together. The consumer acknowledges successful processing or duplicates. |
 | `TimelineWorkConsumer` and `TimelineProjectionService` | Consume status messages from the timeline queue and write a DynamoDB item using the order ID and a stable event key. The client can read the projection before all events have arrived. |
 | `NotificationWorkConsumer` and `NotificationService` | Consume status messages from the notification queue, check an email receipt, send via SES, and record the receipt. SES delivery and the database receipt are separate effects, so a failure between them can produce a duplicate email. |
-| `OrderFulfillmentController`, `OrderTimelineService`, and `InvoiceService` | Expose timeline lookup, invoice creation, and URL generation. Invoice create writes the private S3 object and records its reference in MySQL. The URL endpoint signs a direct S3 GET against that reference. |
+| `OrderFulfillmentController`, `OrderTimelineService`, and `InvoiceService` | Expose timeline lookup, invoice creation, and URL generation after checking ownership when authenticated. Invoice create writes the private S3 object and records its reference in MySQL. The URL endpoint signs a direct S3 GET against that reference. |
 | `EventBridgeExpiryProvisioner` and `ReservationExpiryConsumer` | Configure the local EventBridge schedule and handle expiry ticks. MySQL determines which reservations are due. Expiry releases stock and writes an outbox status event within the transaction. |
 | `DemoJourneyService` | Drives the local demo through product setup, placement, worker processing, and artifact checks. Its diagnostic UI exposes timings and results for each step. |
 
@@ -78,7 +78,7 @@ A successful first request returns `201 Created` with `Location: /api/orders/{id
 | `POST /api/orders/{id}/invoice` | Returns `201` with invoice metadata and a location for the URL endpoint, including when it reuses an existing invoice. |
 | `GET /api/orders/{id}/invoice-url` | Returns invoice object key, a presigned GET URL, and its expiry. The client fetches JSON directly from S3. |
 
-The Spring Security filter requires authentication for the fulfillment routes when Cognito is enabled. The timeline and invoice handlers currently look up resources by order ID without the customer ownership check used by order lookup and cancellation. This distinction matters before exposing those routes in a shared environment.
+When Cognito is enabled, the fulfillment routes require a bearer token and check the token subject against the persisted order owner before querying DynamoDB, uploading an invoice, or signing an S3 URL. An authenticated caller who does not own an existing order receives `403 Forbidden`. A missing order returns `404 Not Found`.
 
 MySQL commits and external AWS calls have separate failure boundaries. A partial publish leaves the outbox row pending and can redeliver an event to a destination that already accepted it. Consumers use receipts or stable event keys to handle duplicates. SQS failures remain eligible for retry after the visibility timeout and follow their configured redrive policy. S3 upload precedes the MySQL invoice metadata write, so a failed metadata write can leave an object at the deterministic key.
 

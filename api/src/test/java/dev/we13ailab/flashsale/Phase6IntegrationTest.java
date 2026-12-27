@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.we13ailab.flashsale.messaging.ReservationExpiryConsumer;
@@ -13,6 +15,7 @@ import dev.we13ailab.flashsale.model.OrderStatus;
 import dev.we13ailab.flashsale.platform.CognitoService;
 import dev.we13ailab.flashsale.service.CatalogService;
 import dev.we13ailab.flashsale.service.OrderService;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -26,6 +29,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
@@ -47,7 +51,7 @@ import tools.jackson.databind.ObjectMapper;
         "spring.datasource.url=jdbc:h2:mem:phase6;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "app.messaging.enabled=false",
         "app.messaging.scheduling-enabled=false",
-        "app.messaging.provision-resources=false",
+        "app.messaging.provision-resources=true",
         "app.platform.provision-resources=false",
         "app.platform.load-secrets-on-startup=false",
         "app.platform.rds.managed=false",
@@ -151,6 +155,30 @@ class Phase6IntegrationTest {
                         .header("Authorization", "Bearer " + secondToken))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/orders/" + orderId))
+                .andExpect(status().isUnauthorized());
+
+        String orderPath = "/api/orders/" + orderId;
+        for (MockHttpServletRequestBuilder request : List.of(
+                get(orderPath + "/timeline"), post(orderPath + "/invoice"), get(orderPath + "/invoice-url"))) {
+            mvc.perform(request.header("Authorization", "Bearer " + secondToken))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.status").value(403));
+        }
+        mvc.perform(get(orderPath + "/timeline").header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+        mvc.perform(post(orderPath + "/invoice").header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.objectKey").value("invoices/" + orderId + ".json"));
+        mvc.perform(post(orderPath + "/invoice").header("Authorization", "Bearer " + secondToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(orderPath + "/invoice-url").header("Authorization", "Bearer " + secondToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(orderPath + "/invoice-url").header("Authorization", "Bearer " + firstToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.presignedUrl").isNotEmpty());
+        mvc.perform(get(orderPath + "/invoice-url"))
                 .andExpect(status().isUnauthorized());
 
         String logProbeBody = mvc.perform(post("/dev/probes/cloudwatch"))
